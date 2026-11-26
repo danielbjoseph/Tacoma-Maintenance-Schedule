@@ -436,3 +436,20 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+/* Maintenance history status badges */
+.status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.status-on-schedule { color: #067647; }
+.status-due-soon,
+.status-no-record { color: #b54708; }
+.status-due-now,
+.status-overdue { color: #b42318; }
+.status-as-needed,
+.status-no-schedule { color: #667085; }
