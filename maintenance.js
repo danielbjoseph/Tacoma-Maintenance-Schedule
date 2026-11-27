@@ -1,6 +1,7 @@
 (() => {
   const STEP = 5000;
   const CYCLE = 100000;
+  const MAX_MILES = 500000;
   const DAY = 24 * 60 * 60 * 1000;
   const YEAR_DAYS = 365.25;
 
@@ -17,72 +18,88 @@
     const schedule = window.TACOMA_DASHBOARD_DATA;
     const history = window.TACOMA_MAINTENANCE_HISTORY;
     els = {
-      now: document.querySelector("#mhNow"),
-      target: document.querySelector("#mhTarget"),
-      targetValue: document.querySelector("#mhTargetValue"),
-      milesPerYear: document.querySelector("#mhMilesPerYear"),
-      costMode: document.querySelector("#mhCostMode"),
-      kpis: document.querySelector("#mhKpis"),
-      source: document.querySelector("#mhSource"),
-      chart: document.querySelector("#mhChart"),
-      lifecycle: document.querySelector("#mhLifecycleChart"),
-      timeline: document.querySelector("#mhTimelineChart"),
-      interval: document.querySelector("#mhIntervalChart"),
-      serviceBody: document.querySelector("#mhServiceBody"),
-      visitBody: document.querySelector("#mhVisitBody"),
-      packageBody: document.querySelector("#mhPackageBody"),
-      recommendations: document.querySelector("#mhRecommendations"),
-      gaps: document.querySelector("#mhGaps"),
-      missed: document.querySelector("#mhMissed"),
-      offSchedule: document.querySelector("#mhOffSchedule"),
+      now: q("#mhNow"),
+      milesPerYear: q("#mhMilesPerYear"),
+      horizon: q("#mhHorizon"),
+      horizonValue: q("#mhHorizonValue"),
+      costMode: q("#mhCostMode"),
+      doneKpis: q("#mhDoneKpis"),
+      comingKpis: q("#mhComingKpis"),
+      costKpis: q("#mhCostKpis"),
+      source: q("#mhSource"),
+      timeline: q("#mhTimelineChart"),
+      mileageTimeline: q("#mhMileageTimelineChart"),
+      visitCards: q("#mhVisitCards"),
+      lookahead: q("#mhLookaheadChart"),
+      statusCards: q("#mhStatusCards"),
+      asNeeded: q("#mhAsNeeded"),
+      stops: q("#mhStops"),
+      compare: q("#mhCompareChart"),
+      cum: q("#mhCumChart"),
+      byVisit: q("#mhChart"),
+      mix: q("#mhMixChart"),
+      serviceGrid: q("#mhServiceGrid"),
+      costBody: q("#mhCostBody"),
+      interval: q("#mhIntervalChart"),
+      packageBody: q("#mhPackageBody"),
+      recommendations: q("#mhRecommendations"),
+      gaps: q("#mhGaps"),
+      missed: q("#mhMissed"),
+      offSchedule: q("#mhOffSchedule"),
     };
-    if (!schedule || !history || !els.kpis) return;
+    if (!schedule || !history || !els.doneKpis) return;
 
     data = prepare(schedule, history);
+    data.schedule = schedule;
     els.now.value = data.latestOdometer;
     els.milesPerYear.value = Math.round(data.defaultMilesPerYear);
-    els.target.value = 500000;
 
     const rerender = () => update();
-    els.now.addEventListener("input", rerender);
-    els.target.addEventListener("input", rerender);
-    els.milesPerYear.addEventListener("input", rerender);
-    els.costMode.addEventListener("change", rerender);
+    for (const input of [els.now, els.horizon, els.milesPerYear, els.costMode]) {
+      input.addEventListener("input", rerender);
+      input.addEventListener("change", rerender);
+    }
+    initSubtabs();
+    window.addEventListener("tacoma:costs-changed", update);
     update();
   }
 
+  function q(selector) {
+    return document.querySelector(selector);
+  }
+
+  function initSubtabs() {
+    const buttons = document.querySelectorAll("[data-subtab]");
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const name = button.dataset.subtab;
+        buttons.forEach((b) => b.classList.toggle("active", b === button));
+        document
+          .querySelectorAll("[data-subpanel]")
+          .forEach((panel) => panel.classList.toggle("active", panel.dataset.subpanel === name));
+        // Plotly charts sized while hidden need a resize once their panel is shown.
+        window.dispatchEvent(new Event("resize"));
+      });
+    });
+  }
+
   function state() {
-    const now = clamp(Number(els.now.value) || 0, 0, 500000);
-    const target = clamp(Number(els.target.value) || 500000, now + STEP, 500000);
+    const now = clamp(Number(els.now.value) || 0, 0, MAX_MILES);
+    const horizon = clamp(Number(els.horizon.value) || 25000, STEP, 50000);
     const mpy = Math.max(1000, Number(els.milesPerYear.value) || data.defaultMilesPerYear);
-    return { now, target, mpy, costMode: els.costMode.value };
+    return { now, horizon, mpy, costMode: els.costMode.value };
   }
 
   function update() {
+    // Dealer estimates follow the Cost Inputs overrides, so every view uses the same costs.
+    data.dealer = effectiveDealer(data.schedule);
     const st = state();
-    els.targetValue.textContent = `${mileage(st.target)}`;
+    els.horizonValue.textContent = `${mileage(st.now)} to ${mileage(st.now + st.horizon)}`;
     const view = buildView(data, st);
-    renderKpis(data, view, st);
-    renderLifecycle(data, view, st);
-    renderTimeline(data, view, st);
-    renderIntervals(view);
-    renderActualChart(data);
-    renderServiceTable(view);
-    renderVisitTable(data);
-    renderPackageTable(data);
-    renderSource(data);
-    renderList(els.recommendations, data.history.openRecommendations.map(recommendationText), "No open recommendations.");
-    renderList(els.gaps, data.history.dataGaps, "No data gaps recorded.");
-    renderList(
-      els.missed,
-      data.audit.missed.map((m) => `${m.k}K: ${m.items.map((i) => `${i.name} (${i.severity})`).join("; ")}`),
-      "No required items missed.",
-    );
-    renderList(
-      els.offSchedule,
-      data.audit.offSchedule.map((o) => `${fmtDate(o.date)} at ${mileage(o.odometer)}: ${o.name} (${o.action}), ${o.label}`),
-      "All recorded work matches the schedule.",
-    );
+    renderDone(data, st, view);
+    renderComing(data, st, view);
+    renderCost(data, st, view);
+    renderAudit(data);
   }
 
   // ---------- static preparation (independent of live inputs) ----------
@@ -91,40 +108,29 @@
     const dealer = new Map(schedule.services.map((s) => [s.id, s.cost]));
     const names = new Map(schedule.services.map((s) => [s.id, s.service]));
     const reqPos = new Map();
-    const anyPos = new Map();
-    const intervalCost = new Map();
     const intervalByK = new Map();
 
     for (const interval of schedule.intervals) {
-      const k = interval.intervalK;
-      const pos = mod(k * 1000, CYCLE);
-      intervalByK.set(k, interval);
-      let required = 0;
-      for (const item of interval.required) {
-        addTo(reqPos, item.serviceId, pos);
-        addTo(anyPos, item.serviceId, pos);
-        required += dealer.get(item.serviceId) || 0;
-      }
-      let max = required;
-      for (const item of interval.asNeeded) {
-        addTo(anyPos, item.serviceId, pos);
-        max += dealer.get(item.serviceId) || 0;
-      }
-      intervalCost.set(k, { required, max });
+      intervalByK.set(interval.intervalK, interval);
+      const pos = mod(interval.intervalK * 1000, CYCLE);
+      for (const item of interval.required) addTo(reqPos, item.serviceId, pos);
     }
 
     const visits = [...history.visits].sort((a, b) => a.date.localeCompare(b.date));
-    const work = new Map();
+    const events = [];
     for (const visit of visits) {
       for (const entry of visit.services) {
         if (entry.action === "inspected") continue;
         for (const id of entry.ids) {
-          if (!work.has(id)) work.set(id, []);
-          work.get(id).push({
+          events.push({
+            id,
             date: parseDate(visit.date),
             odometer: visit.odometer,
             action: entry.action,
             share: entry.cost === null ? null : entry.cost / entry.ids.length,
+            k: scheduleKFor(visit.odometer),
+            stop: snapToStep(visit.odometer),
+            visitDate: visit.date,
           });
         }
       }
@@ -141,23 +147,15 @@
 
     const latest = visits[visits.length - 1];
     const first = visits[0];
-    const latestOdometer = latest.odometer;
     const years = (parseDate(latest.date) - parseDate(first.date)) / (YEAR_DAYS * DAY);
 
     // Audit: required items not recorded at passed intervals, and recorded work off-schedule.
-    const workEvents = [];
-    for (const visit of visits) {
-      for (const entry of visit.services) {
-        if (entry.action === "inspected") continue;
-        for (const id of entry.ids) workEvents.push({ id, k: scheduleKFor(visit.odometer) });
-      }
-    }
-    const lastK = scheduleKFor(latestOdometer);
+    const lastK = scheduleKFor(latest.odometer);
     const missed = [];
     for (const interval of [...schedule.intervals].sort((a, b) => a.intervalK - b.intervalK)) {
       if (interval.intervalK > lastK) break;
       const items = interval.required
-        .filter((item) => !workEvents.some((e) => e.k === interval.intervalK && e.id === item.serviceId))
+        .filter((item) => !events.some((e) => e.k === interval.intervalK && e.id === item.serviceId))
         .map((item) => ({ name: names.get(item.serviceId), severity: item.severity }));
       if (items.length) missed.push({ k: interval.intervalK, items });
     }
@@ -175,101 +173,159 @@
     }
     const missedCount = missed.reduce((sum, m) => sum + m.items.length, 0);
 
-    const cumPts = [{ odometer: first.odometer, cum: 0 }];
-    let paidTotal = 0;
-    for (const visit of visits) {
-      paidTotal += visit.paid;
-      cumPts.push({ odometer: visit.odometer, cum: paidTotal });
-    }
-
     return {
       history,
       dealer,
       names,
       reqPos,
-      anyPos,
-      intervalCost,
+      intervalByK,
       classify,
       visits,
-      work,
+      events,
       first,
       latest,
-      latestOdometer,
+      latestOdometer: latest.odometer,
       asOf: parseDate(latest.date),
       defaultMilesPerYear: (latest.odometer - first.odometer) / years,
       audit: { missed, missedCount, offSchedule },
-      cumPts,
-      paidTotal,
       totalVisits: visits.length,
-      spanMiles: latestOdometer - first.odometer,
     };
   }
 
-  // ---------- live view (depends on current mileage, target, miles/year, cost mode) ----------
+  // ---------- live view (depends on current mileage, horizon, miles/year, cost basis) ----------
 
   function buildView(d, st) {
-    const rows = [...d.dealer.keys()].sort((a, b) => a - b).map((id) => {
-      const work = d.work.get(id) || [];
-      const last = work[work.length - 1] || null;
-      const required = d.reqPos.has(id);
-      const nextMileage = last
-        ? nextDueAfter(d, id, last.odometer)
-        : required
-          ? nextDueAfter(d, id, st.now)
-          : null;
-      const remaining = nextMileage === null ? null : nextMileage - st.now;
-      let status;
-      if (!required) status = "As needed";
-      else if (!last) status = "No record";
-      else if (remaining === null) status = "No schedule";
-      else if (remaining <= 0) status = "Overdue";
-      else if (remaining <= 1000) status = "Due now";
-      else if (remaining <= 5000) status = "Due soon";
-      else status = "On schedule";
+    const done = d.events.filter((e) => e.odometer <= st.now);
+    const doneVisits = d.visits.filter((v) => v.odometer <= st.now);
+    const upto = Math.floor(st.now / STEP) * STEP;
 
-      const gaps = [];
-      for (let i = 1; i < work.length; i++) {
-        gaps.push({
-          date: work[i].date,
-          miles: work[i].odometer - work[i - 1].odometer,
-          days: (work[i].date - work[i - 1].date) / DAY,
-        });
-      }
-      const avgMiles = gaps.length ? gaps.reduce((s, g) => s + g.miles, 0) / gaps.length : null;
-      const avgDays = gaps.length ? gaps.reduce((s, g) => s + g.days, 0) / gaps.length : null;
+    const rows = [...d.dealer.keys()].sort((a, b) => a - b).map((id) => buildRow(d, st, id, done));
 
-      return {
-        id,
-        name: d.names.get(id),
-        required,
-        work,
-        last,
-        gaps,
-        avgMiles,
-        avgDays,
-        spacing: required ? scheduleSpacing(d.reqPos.get(id)) : null,
-        nextMileage,
-        estDate: nextMileage === null ? null : addMiles(d, st, nextMileage),
-        milesSince: last ? Math.max(0, st.now - last.odometer) : null,
-        count: work.length,
-        status,
-        avgActual: knownAverage(work),
-        dealerCost: d.dealer.get(id),
-      };
-    });
-
-    // Lifetime projection from current mileage to target, using the schedule's dealer costs.
-    const projected = [];
-    let cum = d.paidTotal;
-    const startM = (Math.floor(st.now / STEP) + 1) * STEP;
-    for (let m = startM; m <= st.target; m += STEP) {
-      const c = d.intervalCost.get(scheduleKFor(m));
-      cum += c ? (st.costMode === "max" ? c.max : c.required) : 0;
-      projected.push({ odometer: m, cum, date: addMiles(d, st, m) });
+    // Upcoming stops inside the look-ahead window.
+    const stops = [];
+    const from = (Math.floor(st.now / STEP) + 1) * STEP;
+    for (let m = from; m <= Math.min(MAX_MILES, st.now + st.horizon); m += STEP) {
+      const iv = d.intervalByK.get(scheduleKFor(m));
+      if (!iv) continue;
+      const req = iv.required.map((i) => costItem(d, i.serviceId, i.severity));
+      const opt = iv.asNeeded.map((i) => costItem(d, i.serviceId, i.severity));
+      if (!req.length && !opt.length) continue;
+      const reqCost = sum(req.map((c) => c.cost));
+      const optCost = sum(opt.map((c) => c.cost));
+      stops.push({
+        odometer: m,
+        date: addMiles(d, st, m),
+        req,
+        opt,
+        reqCost,
+        optCost,
+        cost: st.costMode === "max" ? reqCost + optCost : reqCost,
+      });
     }
-    const projectedFuture = cum - d.paidTotal;
 
-    return { rows, projected, projectedFuture, projectedTotal: cum };
+    // Projected spend to date: what the schedule says should have been spent up to current mileage.
+    const projPerId = new Map();
+    const projCum = [{ odometer: 0, cum: 0 }];
+    let projTotal = 0;
+    for (let m = STEP; m <= upto; m += STEP) {
+      const iv = d.intervalByK.get(scheduleKFor(m));
+      if (iv) {
+        const items = st.costMode === "max" ? [...iv.required, ...iv.asNeeded] : iv.required;
+        for (const item of items) {
+          const c = d.dealer.get(item.serviceId) || 0;
+          projTotal += c;
+          projPerId.set(item.serviceId, (projPerId.get(item.serviceId) || 0) + c);
+        }
+      }
+      projCum.push({ odometer: m, cum: projTotal });
+    }
+
+    // Actual spend to date: invoice value of work on record, attributed to services.
+    const actPerId = new Map();
+    const actCum = [{ odometer: d.first.odometer, cum: 0 }];
+    let actTotal = 0;
+    let paid = 0;
+    for (const visit of doneVisits) {
+      paid += visit.paid;
+      for (const entry of visit.services) {
+        if (entry.cost === null) continue;
+        actTotal += entry.cost;
+        for (const id of entry.ids) {
+          actPerId.set(id, (actPerId.get(id) || 0) + entry.cost / entry.ids.length);
+        }
+      }
+      actCum.push({ odometer: snapToStep(visit.odometer), cum: actTotal });
+    }
+
+    return {
+      rows,
+      stops,
+      done,
+      doneVisits,
+      paid,
+      projPerId,
+      projCum,
+      projTotal,
+      actPerId,
+      actCum,
+      actTotal,
+    };
+  }
+
+  function costItem(d, id, severity) {
+    return { id, name: d.names.get(id), severity, cost: d.dealer.get(id) || 0 };
+  }
+
+  function buildRow(d, st, id, done) {
+    const work = done.filter((e) => e.id === id);
+    const last = work[work.length - 1] || null;
+    const required = d.reqPos.has(id);
+    const nextMileage = last
+      ? nextDueAfter(d, id, last.stop)
+      : required
+        ? nextDueAfter(d, id, st.now)
+        : null;
+    const remaining = nextMileage === null ? null : nextMileage - st.now;
+    let status;
+    if (!required) status = "As needed";
+    else if (!last) status = "No record";
+    else if (remaining === null) status = "No schedule";
+    else if (remaining <= 0) status = "Overdue";
+    else if (remaining <= 1000) status = "Due now";
+    else if (remaining <= 5000) status = "Due soon";
+    else status = "On schedule";
+
+    const gaps = [];
+    for (let i = 1; i < work.length; i++) {
+      gaps.push({
+        date: work[i].date,
+        miles: work[i].odometer - work[i - 1].odometer,
+        days: (work[i].date - work[i - 1].date) / DAY,
+      });
+    }
+    const avgMiles = gaps.length ? sum(gaps.map((g) => g.miles)) / gaps.length : null;
+    const avgDays = gaps.length ? sum(gaps.map((g) => g.days)) / gaps.length : null;
+    const known = work.filter((w) => w.share !== null);
+
+    return {
+      id,
+      name: d.names.get(id),
+      required,
+      work,
+      last,
+      gaps,
+      avgMiles,
+      avgDays,
+      spacing: required ? scheduleSpacing(d.reqPos.get(id)) : null,
+      nextMileage,
+      remaining,
+      estDate: nextMileage === null ? null : addMiles(d, st, nextMileage),
+      milesSince: last ? Math.max(0, st.now - last.stop) : null,
+      count: work.length,
+      status,
+      avgActual: known.length ? sum(known.map((w) => w.share)) / known.length : null,
+      dealerCost: d.dealer.get(id),
+    };
   }
 
   function nextDueAfter(d, id, fromMileage) {
@@ -290,60 +346,29 @@
     return min;
   }
 
-  function knownAverage(work) {
-    const known = work.filter((w) => w.share !== null);
-    return known.length ? known.reduce((sum, w) => sum + w.share, 0) / known.length : null;
-  }
-
   function addMiles(d, st, odometer) {
     const deltaMiles = odometer - d.latestOdometer;
     return new Date(d.asOf.getTime() + (deltaMiles / st.mpy) * YEAR_DAYS * DAY);
   }
 
-  // ---------- rendering ----------
+  // ---------- Done: what has been performed ----------
 
-  function renderKpis(d, view, st) {
-    const cards = [
-      ["Visits recorded", String(d.totalVisits)],
-      ["Paid to date", money(d.paidTotal)],
-      [`Projected cost to ${mileage(st.target)}`, money(view.projectedFuture)],
-      ["Projected lifetime total", money(view.projectedTotal)],
-      ["Required items missed", String(d.audit.missedCount)],
-      ["Current mileage", mileage(st.now)],
-    ];
-    els.kpis.replaceChildren(
-      ...cards.map(([label, value]) =>
-        el("article", { class: "kpi-card" },
-          el("span", { class: "kpi-label", text: label }),
-          el("strong", { class: "kpi-value", text: value }),
-        ),
-      ),
-    );
-  }
-
-  function renderLifecycle(d, view, st) {
-    const traces = [
-      {
-        x: d.cumPts.map((p) => p.odometer),
-        y: d.cumPts.map((p) => round2(p.cum)),
-        name: "Actual paid (cumulative)",
-        mode: "lines+markers",
-        line: { color: "#2f6fb0" },
-      },
-      {
-        x: [st.now, ...view.projected.map((p) => p.odometer)],
-        y: [round2(d.paidTotal), ...view.projected.map((p) => round2(p.cum))],
-        name: `Projected (${st.costMode === "max" ? "max possible" : "required only"})`,
-        mode: "lines",
-        line: { color: "#c9a227", dash: "dot" },
-      },
-    ];
-    plot(els.lifecycle, traces, {
-      xaxis: { title: "Odometer (mi)" },
-      yaxis: { title: "Cumulative cost", tickprefix: "$" },
-      shapes: [verticalShape(st.now, "x")],
-      legend: { orientation: "h", y: 1.12 },
-    });
+  function renderDone(d, st, view) {
+    const last = view.doneVisits[view.doneVisits.length - 1];
+    renderKpis(els.doneKpis, [
+      ["Visits recorded", String(view.doneVisits.length)],
+      ["Services recorded", String(view.done.length)],
+      ["Paid out of pocket", money(view.paid)],
+      ["Gross invoice value", money(view.actTotal)],
+      ["Last visit", last ? `${last.date} at ${mileage(last.odometer)}` : "None"],
+      ["Miles since last visit", last ? mileage(Math.max(0, st.now - last.odometer)) : "—"],
+    ]);
+    els.source.textContent =
+      `${view.doneVisits.length} visits from ${mileage(d.first.odometer)} to ${mileage(last ? last.odometer : d.first.odometer)}. ` +
+      `${d.history.sourceNote}`;
+    renderTimeline(d, view, st);
+    renderMileageTimeline(d, view, st);
+    els.visitCards.replaceChildren(...[...view.doneVisits].reverse().map((visit) => visitCard(d, visit)));
   }
 
   function renderTimeline(d, view, st) {
@@ -359,7 +384,7 @@
         next.push({ x: fmtDate(row.estDate), y: row.name, text: `Next due at ${mileage(row.nextMileage)} (est. date)` });
       }
     }
-    const traces = [
+    plot(els.timeline, [
       {
         type: "scatter",
         mode: "markers",
@@ -380,47 +405,311 @@
         hovertemplate: "%{y}<br>%{text}<br>%{x}<extra></extra>",
         marker: { color: "#c44", size: 12, symbol: "circle-open", line: { width: 2 } },
       },
-    ];
-    plot(els.timeline, traces, {
+    ], {
       height: Math.max(360, labels.length * 28 + 120),
       margin: { t: 30, r: 20, b: 50, l: 260 },
-      xaxis: { type: "date", title: `Date (miles → dates at ${Math.round(st.mpy).toLocaleString("en-US")} mi/yr)` },
+      xaxis: { type: "date", title: `Date (miles to dates at ${Math.round(st.mpy).toLocaleString("en-US")} mi/yr)` },
       yaxis: { type: "category", categoryorder: "array", categoryarray: labels },
-      shapes: [verticalShape(fmtDate(d.asOf), "date")],
+      shapes: [verticalShape(fmtDate(d.asOf))],
       legend: { orientation: "h", y: 1.08 },
     });
   }
 
-  function renderIntervals(view) {
-    const traces = view.rows
-      .filter((r) => r.gaps.length)
-      .map((r) => ({
-        x: r.gaps.map((g) => fmtDate(g.date)),
-        y: r.gaps.map((g) => g.miles),
-        name: r.spacing ? `${r.name} (schedule ${Math.round(r.spacing).toLocaleString("en-US")} mi)` : r.name,
-        mode: "lines+markers",
-        hovertemplate: `${r.name}<br>%{y:,} mi since previous<br>%{x}<extra></extra>`,
-      }));
-    plot(els.interval, traces, {
-      xaxis: { type: "date", title: "Date service done" },
-      yaxis: { title: "Miles since previous service" },
-      legend: { orientation: "h", y: -0.25 },
-      margin: { t: 20, r: 20, b: 120, l: 60 },
+  // Same services as the date timeline, but placed on the odometer (5K stops) instead of the calendar.
+  function renderMileageTimeline(d, view, st) {
+    const active = view.rows.filter((r) => r.work.length || r.required);
+    const labels = active.map((r) => r.name).reverse();
+    const done = [];
+    const due = [];
+    for (const row of active) {
+      for (const w of row.work) {
+        done.push({ x: w.stop, y: row.name, text: `${w.action} at ${mileage(w.odometer)} (${fmtDate(w.date)})` });
+      }
+      if (row.nextMileage !== null) {
+        due.push({ x: row.nextMileage, y: row.name, text: `Next due at ${mileage(row.nextMileage)}` });
+      }
+    }
+    plot(els.mileageTimeline, [
+      {
+        type: "scatter",
+        mode: "markers",
+        name: "Service performed (5K stop)",
+        x: done.map((p) => p.x),
+        y: done.map((p) => p.y),
+        text: done.map((p) => p.text),
+        hovertemplate: "%{y}<br>%{text}<extra></extra>",
+        marker: { color: "#2f6fb0", size: 10 },
+      },
+      {
+        type: "scatter",
+        mode: "markers",
+        name: "Next due (schedule)",
+        x: due.map((p) => p.x),
+        y: due.map((p) => p.y),
+        text: due.map((p) => p.text),
+        hovertemplate: "%{y}<br>%{text}<extra></extra>",
+        marker: { color: "#c44", size: 12, symbol: "circle-open", line: { width: 2 } },
+      },
+    ], {
+      height: Math.max(360, labels.length * 28 + 120),
+      margin: { t: 30, r: 20, b: 50, l: 260 },
+      xaxis: { title: "Odometer (mi, 5K stops)", tickformat: ",d", dtick: 10000, tickangle: 0 },
+      yaxis: { type: "category", categoryorder: "array", categoryarray: labels },
+      shapes: [verticalShape(st.now)],
+      legend: { orientation: "h", y: 1.08 },
     });
   }
 
-  function renderActualChart(d) {
-    const series = d.visits.map((visit) => {
+  function visitCard(d, visit) {
+    const chips = [];
+    for (const entry of visit.services) {
+      for (const id of entry.ids) {
+        const c = d.classify(id, visit.odometer);
+        chips.push(el("span", {
+          class: `chip chip-${c.kind}`,
+          title: `${c.label}${entry.note ? ` · ${entry.note}` : ""}`,
+          text: `${d.names.get(id)} · ${entry.action}`,
+        }));
+      }
+    }
+    return el("article", { class: "visit-card" },
+      el("div", { class: "visit-head" },
+        el("div", {},
+          el("strong", { text: visit.date }),
+          el("span", { class: "muted", text: `  ·  ${snapToStep(visit.odometer) / 1000}K stop  ·  ${mileage(visit.odometer)}` }),
+        ),
+        visit.confidence && visit.confidence !== "high"
+          ? el("span", { class: "chip chip-warn", text: `${visit.confidence} confidence` })
+          : null,
+      ),
+      el("div", { class: "muted small", text: visit.shop }),
+      chips.length
+        ? el("div", { class: "chip-wrap" }, ...chips)
+        : el("div", { class: "muted small", text: "No services listed" }),
+      el("div", { class: "visit-foot" },
+        el("span", { text: `Paid ${money(visit.paid)}` }),
+        el("span", { text: `Invoice ${money(visit.invoiceTotal)}` }),
+      ),
+      visit.notes ? el("p", { class: "visit-note", text: visit.notes }) : null,
+    );
+  }
+
+  // ---------- Coming up: what is scheduled next ----------
+
+  function renderComing(d, st, view) {
+    const stops = view.stops;
+    const dueNow = view.rows.filter((r) => r.required && (r.status === "Overdue" || r.status === "Due now")).length;
+    const nextStop = stops[0] || null;
+    renderKpis(els.comingKpis, [
+      ["Overdue or due now", String(dueNow)],
+      ["Next stop", nextStop ? mileage(nextStop.odometer) : "—"],
+      ["Next stop, est. date", nextStop ? fmtDate(nextStop.date) : "—"],
+      ["Cost of next stop", nextStop ? money(nextStop.cost) : "—"],
+      [`Stops to ${mileage(st.now + st.horizon)}`, String(stops.length)],
+      [`Spend to ${mileage(st.now + st.horizon)}`, money(sum(stops.map((s) => s.cost)))],
+    ]);
+
+    plot(els.lookahead, [
+      {
+        type: "bar",
+        name: "Required",
+        x: stops.map((s) => `${Math.round(s.odometer / 1000)}K`),
+        y: stops.map((s) => round2(s.reqCost)),
+        marker: { color: "#1f6f78" },
+        hovertemplate: "%{x}<br>Required %{y:$,.2f}<extra></extra>",
+      },
+      {
+        type: "bar",
+        name: "As-needed (optional)",
+        x: stops.map((s) => `${Math.round(s.odometer / 1000)}K`),
+        y: stops.map((s) => round2(s.optCost)),
+        marker: { color: "#c9a227" },
+        hovertemplate: "%{x}<br>As-needed %{y:$,.2f}<extra></extra>",
+      },
+    ], {
+      barmode: "stack",
+      margin: { t: 20, r: 20, b: 60, l: 70 },
+      yaxis: { title: "USD", tickprefix: "$" },
+      xaxis: { title: "Scheduled stop" },
+      legend: { orientation: "h", y: 1.12 },
+    });
+
+    const required = view.rows
+      .filter((r) => r.required)
+      .sort((a, b) => (a.remaining ?? Infinity) - (b.remaining ?? Infinity));
+    els.statusCards.replaceChildren(...required.map(statusCard));
+
+    const optional = view.rows.filter((r) => !r.required && r.work.length);
+    els.asNeeded.replaceChildren(
+      ...(optional.length
+        ? optional.map((r) => el("li", {
+            text: `${r.name}: last done ${fmtDate(r.last.date)} at ${mileage(r.last.odometer)} (${r.count} on record)`,
+          }))
+        : [el("li", { text: "No as-needed work on record." })]),
+    );
+
+    els.stops.replaceChildren(
+      ...(stops.length
+        ? stops.map(stopCard)
+        : [el("p", { class: "muted", text: "No scheduled stops in this window. Increase the look-ahead to see more." })]),
+    );
+  }
+
+  function statusCard(r) {
+    const pct = r.spacing && r.milesSince !== null ? Math.min(100, (r.milesSince / r.spacing) * 100) : null;
+    const left = r.remaining === null
+      ? ""
+      : r.remaining <= 0
+        ? `${mileage(-r.remaining)} overdue`
+        : `${mileage(r.remaining)} left`;
+    return el("article", { class: "status-card" },
+      el("div", { class: "status-head" },
+        el("strong", { text: r.name }),
+        el("span", { class: `status status-${slug(r.status)}`, text: r.status }),
+      ),
+      el("div", {
+        class: "muted small",
+        text: r.last ? `Last done ${fmtDate(r.last.date)} at ${mileage(r.last.odometer)}` : "Never recorded",
+      }),
+      pct === null
+        ? null
+        : el("div", { class: "bar", title: `${Math.round(pct)}% through the ${mileage(r.spacing)} interval` },
+            el("div", { class: `bar-fill bar-${slug(r.status)}`, style: `width:${pct.toFixed(1)}%` })),
+      el("div", { class: "status-foot" },
+        el("span", { text: r.nextMileage !== null ? `Due ${mileage(r.nextMileage)}` : "—" }),
+        el("span", { text: left }),
+      ),
+      el("div", {
+        class: "muted small",
+        text: [r.estDate ? `est. ${fmtDate(r.estDate)}` : null, r.dealerCost ? `dealer ${money(r.dealerCost)}` : null]
+          .filter(Boolean)
+          .join(" · "),
+      }),
+    );
+  }
+
+  function stopCard(s) {
+    return el("article", { class: "stop-card" },
+      el("div", { class: "status-head" },
+        el("strong", { text: mileage(s.odometer) }),
+        el("span", { class: "muted small", text: `est. ${fmtDate(s.date)}` }),
+      ),
+      el("div", { class: "chip-wrap" },
+        ...s.req.map((i) => el("span", { class: "chip chip-required", text: i.name })),
+        ...s.opt.map((i) => el("span", { class: "chip chip-asNeeded", text: i.name })),
+      ),
+      el("div", {
+        class: "muted small",
+        text: `Required ${money(s.reqCost)}${s.optCost ? ` · As-needed ${money(s.optCost)}` : ""}`,
+      }),
+    );
+  }
+
+  // ---------- Cost check: projected vs actual ----------
+
+  function renderCost(d, st, view) {
+    const diff = view.actTotal - view.projTotal;
+    const pct = view.projTotal ? (view.actTotal / view.projTotal - 1) * 100 : null;
+    const ids = [...new Set([...view.projPerId.keys(), ...view.actPerId.keys()])];
+    const overEstimate = ids.filter((id) => (view.actPerId.get(id) || 0) > (view.projPerId.get(id) || 0) && view.projPerId.get(id)).length;
+    renderKpis(els.costKpis, [
+      ["Actual to date (invoice value)", money(view.actTotal)],
+      ["Projected to date (schedule)", money(view.projTotal)],
+      ["Actual minus projected", `${diff >= 0 ? "+" : "−"}${money(Math.abs(diff))}`],
+      ["Actual vs projected", pct === null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`],
+      ["Paid out of pocket", money(view.paid)],
+      ["Services over estimate", `${overEstimate} of ${ids.filter((id) => view.projPerId.get(id)).length}`],
+    ]);
+
+    const sorted = ids.sort((a, b) =>
+      (view.projPerId.get(b) || 0) - (view.projPerId.get(a) || 0) ||
+      (view.actPerId.get(b) || 0) - (view.actPerId.get(a) || 0));
+    const names = sorted.map((id) => d.names.get(id));
+    plot(els.compare, [
+      {
+        type: "bar",
+        orientation: "h",
+        name: "Projected to date",
+        x: sorted.map((id) => round2(view.projPerId.get(id) || 0)),
+        y: names,
+        marker: { color: "#c9a227" },
+      },
+      {
+        type: "bar",
+        orientation: "h",
+        name: "Actual to date",
+        x: sorted.map((id) => round2(view.actPerId.get(id) || 0)),
+        y: names,
+        marker: { color: "#2f6fb0" },
+      },
+    ], {
+      barmode: "group",
+      height: Math.max(360, sorted.length * 34 + 120),
+      margin: { t: 30, r: 30, b: 50, l: 260 },
+      xaxis: { title: "USD to date", tickprefix: "$" },
+      yaxis: { type: "category", autorange: "reversed" },
+      legend: { orientation: "h", y: 1.08 },
+    });
+
+    plot(els.cum, [
+      {
+        x: view.projCum.map((p) => p.odometer),
+        y: view.projCum.map((p) => round2(p.cum)),
+        name: "Projected (schedule)",
+        mode: "lines",
+        line: { color: "#c9a227", dash: "dot", width: 3 },
+      },
+      {
+        x: view.actCum.map((p) => p.odometer),
+        y: view.actCum.map((p) => round2(p.cum)),
+        name: "Actual (invoice value)",
+        mode: "lines+markers",
+        line: { color: "#2f6fb0", width: 3 },
+      },
+    ], {
+      xaxis: { title: "Odometer (mi)" },
+      yaxis: { title: "Cumulative USD", tickprefix: "$" },
+      shapes: [verticalShape(st.now)],
+      legend: { orientation: "h", y: 1.12 },
+    });
+
+    renderByVisit(d, view);
+    renderMix(d, view);
+    renderServiceGrid(d, view);
+
+    els.costBody.replaceChildren(
+      ...view.rows
+        .filter((r) => r.count || view.projPerId.get(r.id))
+        .map((r) => {
+          const proj = view.projPerId.get(r.id) || 0;
+          const act = view.actPerId.get(r.id) || 0;
+          const delta = act - proj;
+          return el("tr", {},
+            el("td", { text: r.name }),
+            el("td", { text: String(r.count) }),
+            el("td", { text: money(proj) }),
+            el("td", { text: money(act) }),
+            el("td", { class: delta > 0.5 ? "delta-over" : delta < -0.5 ? "delta-under" : "", text: `${delta >= 0 ? "+" : "−"}${money(Math.abs(delta))}` }),
+            el("td", { text: r.avgActual === null ? "—" : money(r.avgActual) }),
+            el("td", { text: r.dealerCost ? money(r.dealerCost) : "—" }),
+            el("td", { text: varianceText(r.avgActual, r.dealerCost) }),
+          );
+        }),
+    );
+  }
+
+  function renderByVisit(d, view) {
+    const series = view.doneVisits.map((visit) => {
       let actual = 0;
       let theoretical = 0;
       for (const entry of visit.services) {
         if (entry.cost === null) continue;
         actual += entry.cost;
-        theoretical += entry.ids.reduce((sum, id) => sum + (d.dealer.get(id) || 0), 0);
+        theoretical += entry.ids.reduce((s, id) => s + (d.dealer.get(id) || 0), 0);
       }
       return { label: `${visit.date}<br>${mileage(visit.odometer)}`, actual: round2(actual), theoretical: round2(theoretical) };
     });
-    plot(els.chart, [
+    plot(els.byVisit, [
       { type: "bar", name: "Actual invoice value", x: series.map((s) => s.label), y: series.map((s) => s.actual), marker: { color: "#2f6fb0" } },
       { type: "bar", name: "Dealer estimate (schedule)", x: series.map((s) => s.label), y: series.map((s) => s.theoretical), marker: { color: "#c9a227" } },
     ], {
@@ -431,69 +720,151 @@
     });
   }
 
-  function renderServiceTable(view) {
-    els.serviceBody.replaceChildren(
-      ...view.rows.map((row) => el("tr", {},
-        el("td", { text: `${row.id}. ${row.name}` }),
-        el("td", { text: String(row.count) }),
-        el("td", { text: row.last ? `${fmtDate(row.last.date)} @ ${mileage(row.last.odometer)}` : "—" }),
-        el("td", { text: row.milesSince === null ? "—" : mileage(row.milesSince) }),
-        el("td", { text: row.required && row.nextMileage !== null ? mileage(row.nextMileage) : "—" }),
-        el("td", {}, el("span", { class: `status status-${slug(row.status)}`, text: row.status })),
-        el("td", { text: row.avgActual === null ? "—" : money(row.avgActual) }),
-        el("td", { text: row.dealerCost ? money(row.dealerCost) : "—" }),
-        el("td", { text: varianceText(row.avgActual, row.dealerCost) }),
-        el("td", { text: row.estDate ? fmtDate(row.estDate) : "—" }),
-        el("td", { text: row.avgMiles === null ? "—" : `${Math.round(row.avgMiles).toLocaleString("en-US")} mi` }),
-        el("td", { text: row.avgDays === null ? "—" : `${Math.round(row.avgDays)} days` }),
-        el("td", { text: row.spacing ? `${Math.round(row.spacing).toLocaleString("en-US")} mi` : "—" }),
-      )),
+  // One small chart per service: what each visit actually cost, with the schedule estimate as a marker.
+  function renderServiceGrid(d, view) {
+    const ids = [...new Set(view.done.map((e) => e.id))].sort(
+      (a, b) => view.done.filter((e) => e.id === b).length - view.done.filter((e) => e.id === a).length,
+    );
+    const cards = ids.map((id) => {
+      const events = view.done.filter((e) => e.id === id);
+      const known = events.filter((e) => e.share !== null);
+      const avg = known.length ? sum(known.map((e) => e.share)) / known.length : null;
+      const dealerCost = d.dealer.get(id);
+      const chart = el("div", { class: "mini-chart" });
+      queueMicrotask(() => {
+        plot(chart, [
+          {
+            type: "bar",
+            name: "Invoice value",
+            x: events.map((e) => fmtDate(e.date)),
+            y: events.map((e) => (e.share === null ? null : round2(e.share))),
+            marker: { color: "#2f6fb0" },
+            hovertemplate: "%{x}<br>Invoice %{y:$,.2f}<extra></extra>",
+          },
+          {
+            type: "scatter",
+            mode: "markers+lines",
+            name: "Schedule estimate",
+            x: events.map((e) => fmtDate(e.date)),
+            y: events.map(() => dealerCost ?? null),
+            line: { color: "#c9a227", dash: "dot", width: 2 },
+            marker: { color: "#c9a227", size: 11, symbol: "diamond" },
+            hovertemplate: "%{x}<br>Estimate %{y:$,.2f}<extra></extra>",
+          },
+        ], {
+          height: 240,
+          margin: { t: 14, r: 14, b: 40, l: 56 },
+          showlegend: false,
+          xaxis: { type: "category", tickangle: -30 },
+          yaxis: { tickprefix: "$", rangemode: "tozero" },
+        });
+      });
+      return el("article", { class: "service-card" },
+        el("div", { class: "status-head" },
+          el("strong", { text: d.names.get(id) }),
+          el("span", { class: "muted small", text: `${events.length} visit${events.length === 1 ? "" : "s"}` }),
+        ),
+        el("div", {
+          class: "muted small",
+          text: `Estimate ${dealerCost ? money(dealerCost) : "—"} · Avg invoice ${avg === null ? "—" : money(avg)}`,
+        }),
+        chart,
+      );
+    });
+    els.serviceGrid.replaceChildren(
+      ...(cards.length ? cards : [el("p", { class: "muted", text: "No services recorded yet." })]),
     );
   }
 
-  function renderVisitTable(d) {
-    const rows = [...d.visits].reverse().map((visit) => {
-      const servicesText = visit.services
-        .flatMap((entry) =>
-          entry.ids.map((id) => `${d.names.get(id)} (${entry.action}, ${d.classify(id, visit.odometer).label})`),
-        )
-        .join("; ");
-      return el("tr", {},
-        el("td", { text: visit.date }),
-        el("td", { text: mileage(visit.odometer) }),
-        el("td", { text: visit.shop }),
-        el("td", { text: servicesText || "—" }),
-        el("td", { text: money(visit.paid) }),
-        el("td", { text: money(visit.invoiceTotal) }),
-        el("td", { text: visit.confidence }),
-      );
+  // Invoice value per visit, stacked by service: where the money went, visit by visit.
+  function renderMix(d, view) {
+    const ids = [...new Set(view.done.map((e) => e.id))];
+    const labels = view.doneVisits.map((v) => v.date);
+    const traces = ids.map((id) => ({
+      type: "bar",
+      name: d.names.get(id),
+      x: labels,
+      y: labels.map((label) =>
+        round2(sum(view.done.filter((e) => e.id === id && e.visitDate === label && e.share !== null).map((e) => e.share))),
+      ),
+    }));
+    plot(els.mix, traces, {
+      barmode: "stack",
+      height: 480,
+      margin: { t: 20, r: 260, b: 90, l: 80 },
+      xaxis: { type: "category", title: "Visit", tickangle: -30 },
+      yaxis: { title: "Invoice value", tickprefix: "$" },
+      legend: { orientation: "v", x: 1.01, y: 1, font: { size: 11 } },
     });
-    els.visitBody.replaceChildren(...rows);
   }
 
-  function renderPackageTable(d) {
-    const rows = [];
-    for (const visit of [...d.visits].reverse()) {
-      for (const op of visit.packageItems || []) {
-        const scheduled = op.scheduleItemId !== null;
-        rows.push(el("tr", {},
-          el("td", { text: visit.date }),
-          el("td", { text: mileage(visit.odometer) }),
-          el("td", { text: op.code }),
-          el("td", { text: op.description }),
-          el("td", { text: op.action }),
-          el("td", { text: scheduled ? d.names.get(op.scheduleItemId) : "—" }),
-          el("td", { text: scheduled ? d.classify(op.scheduleItemId, visit.odometer).label : "Not a schedule item" }),
-        ));
+  // ---------- Audit: data quality and schedule compliance ----------
+
+  function renderAudit(d) {
+    const withGaps = []; // interval chart uses the full record, independent of the mileage control
+    for (const id of d.dealer.keys()) {
+      const work = d.events.filter((e) => e.id === id);
+      const gaps = [];
+      for (let i = 1; i < work.length; i++) {
+        gaps.push({ date: work[i].date, miles: work[i].odometer - work[i - 1].odometer });
       }
+      if (gaps.length) withGaps.push({ name: d.names.get(id), gaps, spacing: d.reqPos.has(id) ? scheduleSpacing(d.reqPos.get(id)) : null });
     }
-    els.packageBody.replaceChildren(...rows);
+    plot(els.interval, withGaps.map((r) => ({
+      x: r.gaps.map((g) => fmtDate(g.date)),
+      y: r.gaps.map((g) => g.miles),
+      name: r.spacing ? `${r.name} (schedule ${Math.round(r.spacing).toLocaleString("en-US")} mi)` : r.name,
+      mode: "lines+markers",
+      hovertemplate: `${r.name}<br>%{y:,} mi since previous<br>%{x}<extra></extra>`,
+    })), {
+      xaxis: { type: "date", title: "Date service done" },
+      yaxis: { title: "Miles since previous service" },
+      legend: { orientation: "h", y: -0.25 },
+      margin: { t: 20, r: 20, b: 120, l: 60 },
+    });
+
+    els.packageBody.replaceChildren(
+      ...[...d.visits].reverse().flatMap((visit) =>
+        (visit.packageItems || []).map((op) => {
+          const scheduled = op.scheduleItemId !== null;
+          return el("tr", {},
+            el("td", { text: visit.date }),
+            el("td", { text: mileage(visit.odometer) }),
+            el("td", { text: op.code }),
+            el("td", { text: op.description }),
+            el("td", { text: op.action }),
+            el("td", { text: scheduled ? d.names.get(op.scheduleItemId) : "—" }),
+            el("td", { text: scheduled ? d.classify(op.scheduleItemId, visit.odometer).label : "Not a schedule item" }),
+          );
+        }),
+      ),
+    );
+
+    renderList(els.recommendations, d.history.openRecommendations.map(recommendationText), "No open recommendations.");
+    renderList(els.gaps, d.history.dataGaps, "No data gaps recorded.");
+    renderList(
+      els.missed,
+      d.audit.missed.map((m) => `${m.k}K: ${m.items.map((i) => `${i.name} (${i.severity})`).join("; ")}`),
+      "No required items missed.",
+    );
+    renderList(
+      els.offSchedule,
+      d.audit.offSchedule.map((o) => `${fmtDate(o.date)} at ${mileage(o.odometer)}: ${o.name} (${o.action}), ${o.label}`),
+      "All recorded work matches the schedule.",
+    );
   }
 
-  function renderSource(d) {
-    els.source.textContent =
-      `${d.totalVisits} visits from ${mileage(d.first.odometer)} to ${mileage(d.latestOdometer)}, ` +
-      `${d.first.date} to ${d.latest.date}. ${d.history.sourceNote}`;
+  // ---------- shared rendering helpers ----------
+
+  function renderKpis(target, cards) {
+    target.replaceChildren(
+      ...cards.map(([label, value]) =>
+        el("article", { class: "kpi-card" },
+          el("span", { class: "kpi-label", text: label }),
+          el("strong", { class: "kpi-value", text: value }),
+        ),
+      ),
+    );
   }
 
   function renderList(target, items, emptyText) {
@@ -509,12 +880,10 @@
     return `${rec.description}${estimate}: recommended ${rec.recommendedOn} at ${mileage(rec.odometer)}. ${rec.estimateNote}`;
   }
 
-  // ---------- helpers ----------
-
   function plot(target, traces, layout) {
     if (!target) return;
     if (typeof Plotly === "undefined") {
-      target.textContent = "Charts need the Plotly CDN; the tables below still show all values.";
+      target.textContent = "Charts need the Plotly CDN; the tables still show all values.";
       return;
     }
     const base = {
@@ -525,7 +894,7 @@
     Plotly.react(target, traces, { ...base, ...layout }, { responsive: true, displaylogo: false });
   }
 
-  function verticalShape(value, axis) {
+  function verticalShape(value) {
     return {
       type: "line",
       xref: "x",
@@ -574,6 +943,27 @@
     return `${y}-${m}-${d}`;
   }
 
+  // Cost Inputs overrides win over the JSON schedule estimate.
+  function effectiveDealer(schedule) {
+    const overrides = loadOverrides();
+    return new Map(
+      schedule.services.map((s) => [s.id, Number.isFinite(overrides[s.id]) ? overrides[s.id] : s.cost]),
+    );
+  }
+
+  function loadOverrides() {
+    try {
+      return JSON.parse(localStorage.getItem("tacoma-lifecycle-cost-overrides-v3") || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  // Snap an odometer to the nearest 5K stop, the grid the maintenance schedule is written on.
+  function snapToStep(odometer) {
+    return Math.round(odometer / STEP) * STEP;
+  }
+
   // Schedule interval (in thousands, 1-100) that a mileage is matched to, to the nearest 5K.
   function scheduleKFor(odometer) {
     const k = (Math.round(odometer / STEP) * STEP) / 1000;
@@ -586,6 +976,10 @@
 
   function mileage(value) {
     return `${Math.round(value).toLocaleString("en-US")} mi`;
+  }
+
+  function sum(values) {
+    return values.reduce((s, v) => s + v, 0);
   }
 
   function mod(value, divisor) {

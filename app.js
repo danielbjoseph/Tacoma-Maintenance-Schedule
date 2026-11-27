@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "tacoma-lifecycle-cost-overrides-v3";
+  const COSTS_CHANGED = "tacoma:costs-changed";
   const MS_PER_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
 
   const CONDITION_MULTIPLIERS = {
@@ -87,6 +88,12 @@
   }
 
   function attachEvents() {
+    // Cost edits from any view (this tab's table, the cost evidence charts) come back through here.
+    window.addEventListener(COSTS_CHANGED, () => {
+      state.costOverrides = loadOverrides();
+      render();
+    });
+
     elements.targetMileage.addEventListener("input", (event) => {
       state.targetMileage = Number(event.target.value);
       render();
@@ -110,7 +117,7 @@
     elements.resetCosts.addEventListener("click", () => {
       state.costOverrides = {};
       localStorage.removeItem(STORAGE_KEY);
-      render();
+      window.dispatchEvent(new Event(COSTS_CHANGED));
     });
 
     for (const button of elements.tabButtons) {
@@ -618,7 +625,7 @@
         const nextValue = Math.max(0, Number(event.target.value) || 0);
         state.costOverrides[serviceId] = nextValue;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.costOverrides));
-        render();
+        window.dispatchEvent(new Event(COSTS_CHANGED));
       });
     }
   }

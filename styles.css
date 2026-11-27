@@ -36,7 +36,7 @@ select {
 }
 
 .page-shell {
-  width: min(1400px, calc(100vw - 32px));
+  width: min(1600px, calc(100vw - 48px));
   margin: 0 auto;
   padding: 28px 0 48px;
 }
@@ -224,7 +224,11 @@ td,
 }
 
 .chart-surface {
-  min-height: 360px;
+  min-height: 440px;
+}
+
+.chart-surface.tall {
+  min-height: 520px;
 }
 
 .chart-surface.compact {
@@ -453,3 +457,236 @@ th {
 .status-overdue { color: #b42318; }
 .status-as-needed,
 .status-no-schedule { color: #667085; }
+
+/* Maintenance history: sub-views */
+.control-strip-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.subtab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 6px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid var(--line);
+}
+
+.subtab-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--brand-strong);
+  transition: background-color 160ms ease;
+}
+
+.subtab-button.active {
+  background: var(--teal);
+  color: #fffaf1;
+}
+
+.subpanel {
+  display: none;
+}
+
+.subpanel.active {
+  display: block;
+}
+
+.subhead {
+  margin: 22px 0 10px;
+  font-size: 1.05rem;
+}
+
+.small {
+  font-size: 0.88rem;
+}
+
+/* Chips: one visual language for required / as-needed / off-schedule */
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  border: 1px solid transparent;
+}
+
+.chip-required {
+  background: rgba(31, 111, 120, 0.12);
+  color: var(--teal);
+  border-color: rgba(31, 111, 120, 0.25);
+}
+
+.chip-asNeeded {
+  background: rgba(198, 138, 46, 0.14);
+  color: #7a5415;
+  border-color: rgba(198, 138, 46, 0.3);
+}
+
+.chip-off {
+  background: rgba(102, 112, 133, 0.1);
+  color: #475467;
+  border-color: rgba(102, 112, 133, 0.22);
+}
+
+.chip-warn {
+  background: rgba(181, 71, 8, 0.1);
+  color: #b54708;
+  border-color: rgba(181, 71, 8, 0.25);
+}
+
+/* Visit log */
+.visit-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.visit-card,
+.status-card,
+.stop-card {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 250, 241, 0.7);
+}
+
+.visit-head,
+.status-head,
+.status-foot,
+.visit-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.visit-foot {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.visit-note {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Status cards with progress through the interval */
+.status-grid,
+.stop-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.status-foot {
+  margin-top: 10px;
+  font-size: 0.92rem;
+  color: var(--brand-strong);
+}
+
+.bar {
+  height: 8px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(31, 42, 43, 0.08);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--teal);
+}
+
+.bar-due-soon,
+.bar-no-record {
+  background: #d98b2b;
+}
+
+.bar-due-now,
+.bar-overdue {
+  background: #b42318;
+}
+
+.bar-as-needed,
+.bar-no-schedule {
+  background: #98a2b3;
+}
+
+.stop-card .chip-wrap {
+  margin: 8px 0;
+}
+
+/* Service cost charts: one small chart per service */
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 16px;
+}
+
+.service-card {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 250, 241, 0.7);
+}
+
+.service-card .status-head {
+  margin-bottom: 4px;
+}
+
+.mini-chart {
+  min-height: 240px;
+  margin-top: 6px;
+}
+
+/* Cost check stacks its charts full width so each one has room */
+.cost-view .chart-grid {
+  grid-template-columns: 1fr;
+}
+
+.small-button {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+/* Cost table deltas */
+.delta-over {
+  color: #b42318 !important;
+  font-weight: 600;
+}
+
+.delta-under {
+  color: var(--teal) !important;
+  font-weight: 600;
+}
+
+@media (max-width: 1080px) {
+  .control-strip-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .subtab-bar {
+    width: 100%;
+    border-radius: 18px;
+  }
+}

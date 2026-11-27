@@ -216,7 +216,54 @@
         </section>
 
         <section class="tab-panel" data-panel="costs">
+          <section class="panel" id="costEvidence">
+            <div class="panel-header">
+              <h2>What the history says each service costs</h2>
+              <p id="costEvidenceSummary"></p>
+            </div>
+            <div class="cost-actions">
+              <button id="useAllAverages" class="secondary-button">Set every service with history to its average</button>
+            </div>
+            <div id="costCompareChart" class="chart-surface"></div>
+          </section>
+
           <section class="panel">
+            <div class="panel-header">
+              <h2>Price spread per visit</h2>
+              <p>
+                Each dot is one visit's invoice value for that service. The teal diamond is the current input and the
+                gold circle is the schedule estimate. A wide spread means the price varies a lot from visit to visit.
+              </p>
+            </div>
+            <div id="costSpreadChart" class="chart-surface"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Averages by service</h2>
+              <p>Click a button to set one service's input to its historical average. Edit exact values in the table below.</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th>Priced visits</th>
+                    <th>Schedule estimate</th>
+                    <th>Current input</th>
+                    <th>Historical average</th>
+                    <th>Range</th>
+                    <th>Set input</th>
+                  </tr>
+                </thead>
+                <tbody id="costEvidenceBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Edit maintenance costs</h2>
             <div class="panel-header">
               <h2>Edit maintenance costs</h2>
               <p>
@@ -244,16 +291,16 @@
         </section>
 
         <section class="tab-panel" data-panel="history">
-          <section class="control-strip">
+          <section class="control-strip control-strip-4">
             <div class="control-card">
               <label for="mhNow">Current mileage</label>
               <input id="mhNow" type="number" min="0" max="500000" step="500" />
-              <div class="control-note">Drives status, miles since service, and the projections.</div>
+              <div class="control-note">Drives status, miles since service, and the look-ahead.</div>
             </div>
             <div class="control-card">
-              <label for="mhTarget">Projection target</label>
-              <input id="mhTarget" type="range" min="85000" max="500000" step="5000" value="500000" />
-              <div class="control-value"><span id="mhTargetValue"></span></div>
+              <label for="mhHorizon">Look-ahead</label>
+              <input id="mhHorizon" type="range" min="5000" max="50000" step="5000" value="25000" />
+              <div class="control-value"><span id="mhHorizonValue"></span></div>
             </div>
             <div class="control-card">
               <label for="mhMilesPerYear">Miles per year</label>
@@ -266,155 +313,228 @@
                 <option value="required">Required only</option>
                 <option value="max">Maximum possible</option>
               </select>
-              <div class="control-note">Dealer estimates from the Cost Inputs tab, applied per 5K interval.</div>
+              <div class="control-note">Dealer estimates from Cost Inputs, one 5K stop at a time.</div>
             </div>
           </section>
 
-          <section class="kpi-grid" id="mhKpis"></section>
+          <nav class="subtab-bar" aria-label="Maintenance history views">
+            <button class="subtab-button active" data-subtab="done">Done</button>
+            <button class="subtab-button" data-subtab="coming">Coming up</button>
+            <button class="subtab-button" data-subtab="cost">Cost check</button>
+            <button class="subtab-button" data-subtab="audit">Audit</button>
+          </nav>
 
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Lifetime cost: actual and projected</h2>
-              <p>Cumulative paid to date, then the schedule's dealer costs from the current mileage to the target.</p>
-            </div>
-            <div id="mhLifecycleChart" class="chart-surface"></div>
-          </section>
+          <!-- DONE: what has been performed -->
+          <div class="subpanel active" data-subpanel="done">
+            <section class="kpi-grid" id="mhDoneKpis"></section>
 
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Service timeline</h2>
-              <p>Blue dots are work on record. Red rings are the next scheduled due date, estimated from miles per year.</p>
-            </div>
-            <div id="mhTimelineChart" class="chart-surface"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Time between services</h2>
-              <p>Miles between consecutive services for each item. The schedule spacing is shown in the legend.</p>
-            </div>
-            <div id="mhIntervalChart" class="chart-surface"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Actual vs dealer estimate, by visit</h2>
-              <p id="mhSource"></p>
-            </div>
-            <div id="mhChart" class="chart-surface"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Service status</h2>
-              <p>
-                Next due follows the 5K-interval schedule from the last time each service was done, rounded to the nearest 5K.
-                Dealer estimate comes from the Cost Inputs tab.
-              </p>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Service</th>
-                    <th>Times recorded</th>
-                    <th>Last done</th>
-                    <th>Miles since</th>
-                    <th>Next due</th>
-                    <th>Status</th>
-                    <th>Avg actual</th>
-                    <th>Dealer estimate</th>
-                    <th>Actual vs estimate</th>
-                    <th>Est. due date</th>
-                    <th>Avg gap (mi)</th>
-                    <th>Avg gap (days)</th>
-                    <th>Schedule spacing</th>
-                  </tr>
-                </thead>
-                <tbody id="mhServiceBody"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Visit history</h2>
-              <p>Newest first. Paid is out of pocket; invoice value is before Toyota Care or warranty coverage.</p>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Odometer</th>
-                    <th>Shop</th>
-                    <th>Services</th>
-                    <th>Paid</th>
-                    <th>Invoice total</th>
-                    <th>Confidence</th>
-                  </tr>
-                </thead>
-                <tbody id="mhVisitBody"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="chart-grid">
-            <article class="panel">
+            <section class="panel">
               <div class="panel-header">
-                <h2>Open recommendations</h2>
-                <p>Items the shop recommended but the owner has not had done.</p>
+                <h2>Service log by visit</h2>
+                <p id="mhSource"></p>
               </div>
-              <ul id="mhRecommendations" class="source-list"></ul>
-            </article>
-            <article class="panel">
-              <div class="panel-header">
-                <h2>Data gaps to confirm</h2>
-                <p>Points in the record that need checking before the totals are relied on.</p>
-              </div>
-              <ul id="mhGaps" class="source-list"></ul>
-            </article>
-          </section>
+              <div id="mhVisitCards" class="visit-list"></div>
+            </section>
 
-          <section class="panel">
-            <div class="panel-header">
-              <h2>Package detail (70K and 80K services)</h2>
-              <p>Each operation on the factory maintenance package, matched to its schedule item where one exists.</p>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Visit</th>
-                    <th>Odometer</th>
-                    <th>Code</th>
-                    <th>Operation</th>
-                    <th>Action</th>
-                    <th>Schedule item</th>
-                    <th>Classification</th>
-                  </tr>
-                </thead>
-                <tbody id="mhPackageBody"></tbody>
-              </table>
-            </div>
-          </section>
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Service timeline</h2>
+                <p>Blue dots are work on record. Red rings are the next scheduled due date, estimated from miles per year.</p>
+              </div>
+              <div id="mhTimelineChart" class="chart-surface"></div>
+            </section>
 
-          <section class="chart-grid">
-            <article class="panel">
+            <section class="panel">
               <div class="panel-header">
-                <h2>Required items not recorded</h2>
-                <p>Required (Red/White) items at intervals already passed with no matching service on record.</p>
+                <h2>Service timeline by mileage</h2>
+                <p>
+                  Same services, placed on the odometer at each 5K stop. Blue dots are work on record; red rings are
+                  the next due stop. The dashed line is your current mileage.
+                </p>
               </div>
-              <ul id="mhMissed" class="source-list"></ul>
-            </article>
-            <article class="panel">
+              <div id="mhMileageTimelineChart" class="chart-surface"></div>
+            </section>
+          </div>
+
+          <!-- COMING UP: what is scheduled next -->
+          <div class="subpanel" data-subpanel="coming">
+            <section class="kpi-grid" id="mhComingKpis"></section>
+
+            <section class="panel">
               <div class="panel-header">
-                <h2>Recorded work not on the schedule</h2>
-                <p>Services performed at a mileage where the schedule does not call for them.</p>
+                <h2>Upcoming stops</h2>
+                <p>Each 5K stop inside the look-ahead window, with the items the schedule calls for and what they cost.</p>
               </div>
-              <ul id="mhOffSchedule" class="source-list"></ul>
-            </article>
-          </section>
+              <div id="mhStops" class="stop-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Spend by upcoming stop</h2>
+                <p>Required and as-needed dealer estimates for each stop in the look-ahead window.</p>
+              </div>
+              <div id="mhLookaheadChart" class="chart-surface"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Service status</h2>
+                <p>
+                  Sorted by how soon each required service is due. The bar shows how far through its interval the
+                  service is, measured from the 5K stop it was last done at.
+                </p>
+              </div>
+              <div id="mhStatusCards" class="status-grid"></div>
+              <h3 class="subhead">As-needed services</h3>
+              <ul id="mhAsNeeded" class="source-list"></ul>
+            </section>
+          </div>
+
+          <!-- COST CHECK: projected vs actual -->
+          <div class="subpanel cost-view" data-subpanel="cost">
+            <section class="kpi-grid" id="mhCostKpis"></section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Projected vs actual, by service</h2>
+                <p>
+                  Projected is what the schedule calls for at each 5K stop up to your current mileage. Actual is the
+                  invoice value on record. Actuals include as-needed work, so switch the basis to Maximum to compare
+                  like for like.
+                </p>
+              </div>
+              <div id="mhCompareChart" class="chart-surface"></div>
+            </section>
+
+            <section class="chart-grid">
+              <article class="panel">
+                <div class="panel-header">
+                  <h2>Cumulative spend</h2>
+                  <p>Schedule-projected spend vs. invoice value on record, by 5K stop.</p>
+                </div>
+                <div id="mhCumChart" class="chart-surface"></div>
+              </article>
+              <article class="panel">
+                <div class="panel-header">
+                  <h2>Actual vs dealer estimate, by visit</h2>
+                  <p>Each visit's invoice value against the dealer estimate for the same services.</p>
+                </div>
+                <div id="mhChart" class="chart-surface"></div>
+              </article>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Cost by service, visit by visit</h2>
+                <p>
+                  One chart per service. Blue bars are what each visit actually cost; gold diamonds are the
+                  schedule estimate for that visit (from the JSON). Gaps mean the invoice didn't price that
+                  service on its own (bundled into another job).
+                </p>
+              </div>
+              <div id="mhServiceGrid" class="service-grid"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Where the money went</h2>
+                <p>Invoice value for each visit, stacked by service.</p>
+              </div>
+              <div id="mhMixChart" class="chart-surface tall"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Cost by service</h2>
+                <p>Difference is actual minus projected. Red means spent above the schedule's estimate.</p>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Times done</th>
+                      <th>Projected to date</th>
+                      <th>Actual to date</th>
+                      <th>Difference</th>
+                      <th>Avg actual per visit</th>
+                      <th>Dealer estimate</th>
+                      <th>Actual vs estimate</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mhCostBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- AUDIT: data quality and schedule compliance -->
+          <div class="subpanel" data-subpanel="audit">
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Time between services</h2>
+                <p>Miles between consecutive services for each item. The schedule spacing is shown in the legend.</p>
+              </div>
+              <div id="mhIntervalChart" class="chart-surface"></div>
+            </section>
+
+            <section class="chart-grid">
+              <article class="panel">
+                <div class="panel-header">
+                  <h2>Required items not recorded</h2>
+                  <p>Required (Red/White) items at intervals already passed with no matching service on record.</p>
+                </div>
+                <ul id="mhMissed" class="source-list"></ul>
+              </article>
+              <article class="panel">
+                <div class="panel-header">
+                  <h2>Recorded work not on the schedule</h2>
+                  <p>Services performed at a mileage where the schedule does not call for them.</p>
+                </div>
+                <ul id="mhOffSchedule" class="source-list"></ul>
+              </article>
+            </section>
+
+            <section class="chart-grid">
+              <article class="panel">
+                <div class="panel-header">
+                  <h2>Open recommendations</h2>
+                  <p>Items the shop recommended but the owner has not had done.</p>
+                </div>
+                <ul id="mhRecommendations" class="source-list"></ul>
+              </article>
+              <article class="panel">
+                <div class="panel-header">
+                  <h2>Data gaps to confirm</h2>
+                  <p>Points in the record that need checking before the totals are relied on.</p>
+                </div>
+                <ul id="mhGaps" class="source-list"></ul>
+              </article>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Package detail (70K and 80K services)</h2>
+                <p>Each operation on the factory maintenance package, matched to its schedule item where one exists.</p>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Visit</th>
+                      <th>Odometer</th>
+                      <th>Code</th>
+                      <th>Operation</th>
+                      <th>Action</th>
+                      <th>Schedule item</th>
+                      <th>Classification</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mhPackageBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </section>
       </main>
 
@@ -433,5 +553,6 @@
     <script src="./maintenance-history.js"></script>
     <script src="./app.js"></script>
     <script src="./maintenance.js"></script>
+    <script src="./cost-inputs.js"></script>
   </body>
 </html>
