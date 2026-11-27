@@ -1,0 +1,15 @@
+# Personal service records and scans: keep out of git
+JOSEPH_1_SVCINV_TSCS467040_032026_1_Images.PDF
+Scanned Maintenance Docs.zip
+*.zip
+inbox/
+staging/
+processed/
+
+# Secrets
+.env
+.env.*
+
+# Tooling output
+.playwright-mcp/
+node_modules/
