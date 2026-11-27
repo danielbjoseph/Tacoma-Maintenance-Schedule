@@ -31,6 +31,13 @@
       </nav>
 
       <main>
+        <p class="layer-legend">
+          Each panel is tagged with the DIKW layer it serves and the cost basis behind its numbers:
+          <span class="layer-tag layer-data">Data</span> what was recorded,
+          <span class="layer-tag layer-information">Information</span> how it connects,
+          <span class="layer-tag layer-knowledge">Knowledge</span> what it means,
+          <span class="layer-tag layer-wisdom">Wisdom</span> what to do.
+        </p>
         <section class="tab-panel active" data-panel="dashboard">
           <section class="control-strip">
             <div class="control-card">
@@ -105,7 +112,8 @@
           <section class="chart-grid">
             <article class="panel">
               <div class="panel-header">
-                <h2>Next maintenance decision</h2>
+                <span class="layer-tag layer-wisdom">Wisdom · basis: dealer estimate + value model</span>
+            <h2>Next maintenance decision</h2>
                 <p>
                   Based on your current mileage, this shows the next scheduled maintenance stop, what it costs,
                   and whether it looks economically sensible relative to truck value.
@@ -136,22 +144,35 @@
                   <div id="nextOptionalItems" class="pill-wrap"></div>
                 </div>
               </div>
+
+              <div class="decision-tools">
+                <h3>Record a decision for this stop</h3>
+                <p class="control-note">Choose Do, Defer, or Skip for each item. Decisions are saved in this browser; export them to keep a copy.</p>
+                <p id="decisionSummary" class="control-note"></p>
+                <div id="decisionList" class="decision-list"></div>
+                <div class="cost-actions">
+                  <button id="exportDecisions" type="button" class="secondary-button small-button">Export decisions (JSON)</button>
+                </div>
+              </div>
             </article>
 
             <article class="panel">
               <div class="panel-header">
-                <h2>Cumulative lifecycle cost</h2>
+                <span class="layer-tag layer-knowledge">Knowledge · basis: dealer estimate</span>
+            <h2>Cumulative lifecycle cost</h2>
                 <p>
                   Required and max cumulative cost against the projected truck value (dashed gold). Where a cost line
                   crosses the value line, maintenance has outweighed what the truck is worth.
                 </p>
               </div>
               <div id="lineChart" class="chart-surface"></div>
+              <ul id="knowledgeLines" class="knowledge-lines"></ul>
             </article>
 
             <article class="panel">
               <div class="panel-header">
-                <h2>Cost concentration by service <em class="responds-tag">cost view</em></h2>
+                <span class="layer-tag layer-information">Information · basis: dealer estimate</span>
+            <h2>Cost concentration by service <em class="responds-tag">cost view</em></h2>
                 <p>Which maintenance items drive the most spend by your chosen mileage.</p>
               </div>
               <div id="serviceBars" class="chart-surface compact"></div>
@@ -161,7 +182,8 @@
           <section class="chart-grid">
             <article class="panel">
               <div class="panel-header">
-                <h2>Tacoma value vs. maintenance burden</h2>
+                <span class="layer-tag layer-knowledge">Knowledge · basis: value model</span>
+            <h2>Tacoma value vs. maintenance burden</h2>
                 <p>Projected private-party value, cumulative maintenance, and the gap between them.</p>
               </div>
               <div id="valueChart" class="chart-surface"></div>
@@ -169,7 +191,8 @@
 
             <article class="panel">
               <div class="panel-header">
-                <h2>Current truck-value anchor</h2>
+                <span class="layer-tag layer-data">Data · basis: market anchor</span>
+            <h2>Current truck-value anchor</h2>
                 <p id="valueModelSummary"></p>
               </div>
               <div class="metric-stack">
@@ -183,7 +206,8 @@
 
           <section class="panel">
             <div class="panel-header">
-              <h2>Interval timeline</h2>
+              <span class="layer-tag layer-information">Information · basis: dealer estimate</span>
+            <h2>Interval timeline</h2>
               <p>
                 Every scheduled interval. Routine services that appear at every stop are muted, so major services stand out.
                 Your current mileage is highlighted.
@@ -213,7 +237,8 @@
 
           <section class="panel">
             <div class="panel-header">
-              <h2>Maintenance inflection points</h2>
+              <span class="layer-tag layer-knowledge">Knowledge · basis: value model</span>
+            <h2>Maintenance inflection points</h2>
               <p>
                 Flags when a service becomes a large percentage of projected truck value.
                 Required items are still labeled separately from discretionary as-needed items.
@@ -240,7 +265,8 @@
         <section class="tab-panel" data-panel="costs">
           <section class="panel" id="costEvidence">
             <div class="panel-header">
-              <h2>What the history says each service costs</h2>
+              <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>What the history says each service costs</h2>
               <p id="costEvidenceSummary"></p>
             </div>
             <div class="cost-actions">
@@ -251,7 +277,8 @@
 
           <section class="panel">
             <div class="panel-header">
-              <h2>Price spread per visit</h2>
+              <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>Price spread per visit</h2>
               <p>
                 Each dot is one visit's invoice value for that service. The teal diamond is the current input and the
                 gold circle is the schedule estimate. A wide spread means the price varies a lot from visit to visit.
@@ -262,7 +289,8 @@
 
           <section class="panel">
             <div class="panel-header">
-              <h2>Averages by service</h2>
+              <span class="layer-tag layer-information">Information · basis: invoice average</span>
+            <h2>Averages by service</h2>
               <p>Click a button to set one service's input to its historical average. Edit exact values in the table below.</p>
             </div>
             <div class="table-wrap">
@@ -285,7 +313,8 @@
 
           <section class="panel">
             <div class="panel-header">
-              <h2>Edit maintenance costs</h2>
+              <span class="layer-tag layer-data">Data · basis: your inputs</span>
+            <h2>Edit maintenance costs</h2>
               <p>
                 Adjust any cost below. Changes update the dashboard immediately and persist in this browser.
               </p>
@@ -353,7 +382,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Service log by visit</h2>
+                <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>Service log by visit</h2>
                 <p id="mhSource"></p>
               </div>
               <div id="mhVisitCards" class="visit-list"></div>
@@ -361,7 +391,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Service timeline</h2>
+                <span class="layer-tag layer-information">Information · basis: invoice</span>
+            <h2>Service timeline</h2>
                 <p>Blue dots are work on record. Red rings are the next scheduled due date, estimated from miles per year.</p>
               </div>
               <div id="mhTimelineChart" class="chart-surface"></div>
@@ -369,7 +400,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Service timeline by mileage</h2>
+                <span class="layer-tag layer-information">Information · basis: invoice</span>
+            <h2>Service timeline by mileage</h2>
                 <p>
                   Same services, placed on the odometer at each 5K stop. Blue dots are work on record; red rings are
                   the next due stop. The dashed line is your current mileage.
@@ -385,7 +417,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Upcoming stops</h2>
+                <span class="layer-tag layer-information">Information · basis: dealer estimate</span>
+            <h2>Upcoming stops</h2>
                 <p>Each 5K stop inside the look-ahead window, with the items the schedule calls for and what they cost.</p>
               </div>
               <div id="mhStops" class="stop-list"></div>
@@ -393,7 +426,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Spend by upcoming stop</h2>
+                <span class="layer-tag layer-knowledge">Knowledge · basis: dealer estimate</span>
+            <h2>Spend by upcoming stop</h2>
                 <p>Required and as-needed dealer estimates for each stop in the look-ahead window.</p>
               </div>
               <div id="mhLookaheadChart" class="chart-surface"></div>
@@ -401,7 +435,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Service status</h2>
+                <span class="layer-tag layer-information">Information · basis: invoice</span>
+            <h2>Service status</h2>
                 <p>
                   Sorted by how soon each required service is due. The bar shows how far through its interval the
                   service is, measured from the 5K stop it was last done at.
@@ -419,7 +454,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Projected vs actual, by service</h2>
+                <span class="layer-tag layer-knowledge">Knowledge · basis: invoice vs estimate</span>
+            <h2>Projected vs actual, by service</h2>
                 <p>
                   Projected is what the schedule calls for at each 5K stop up to your current mileage. Actual is the
                   invoice value on record. Actuals include as-needed work, so switch the basis to Maximum to compare
@@ -432,14 +468,16 @@
             <section class="chart-grid">
               <article class="panel">
                 <div class="panel-header">
-                  <h2>Cumulative spend</h2>
+                  <span class="layer-tag layer-knowledge">Knowledge · basis: invoice vs estimate</span>
+            <h2>Cumulative spend</h2>
                   <p>Schedule-projected spend vs. invoice value on record, by 5K stop.</p>
                 </div>
                 <div id="mhCumChart" class="chart-surface"></div>
               </article>
               <article class="panel">
                 <div class="panel-header">
-                  <h2>Actual vs dealer estimate, by visit</h2>
+                  <span class="layer-tag layer-knowledge">Knowledge · basis: invoice vs estimate</span>
+            <h2>Actual vs dealer estimate, by visit</h2>
                   <p>Each visit's invoice value against the dealer estimate for the same services.</p>
                 </div>
                 <div id="mhChart" class="chart-surface"></div>
@@ -448,7 +486,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Cost by service, visit by visit</h2>
+                <span class="layer-tag layer-information">Information · basis: invoice vs estimate</span>
+            <h2>Cost by service, visit by visit</h2>
                 <p>
                   One chart per service. Blue bars are what each visit actually cost; gold diamonds are the
                   schedule estimate for that visit (from the JSON). Gaps mean the invoice didn't price that
@@ -460,7 +499,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Where the money went</h2>
+                <span class="layer-tag layer-information">Information · basis: invoice</span>
+            <h2>Where the money went</h2>
                 <p>Invoice value for each visit, stacked by service.</p>
               </div>
               <div id="mhMixChart" class="chart-surface tall"></div>
@@ -468,7 +508,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Cost by service</h2>
+                <span class="layer-tag layer-knowledge">Knowledge · basis: invoice vs estimate</span>
+            <h2>Cost by service</h2>
                 <p>Difference is actual minus projected. Red means spent above the schedule's estimate.</p>
               </div>
               <div class="table-wrap">
@@ -495,7 +536,8 @@
           <div class="subpanel" data-subpanel="audit">
             <section class="panel">
               <div class="panel-header">
-                <h2>Time between services</h2>
+                <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>Time between services</h2>
                 <p>Miles between consecutive services for each item. The schedule spacing is shown in the legend.</p>
               </div>
               <div id="mhIntervalChart" class="chart-surface"></div>
@@ -504,14 +546,16 @@
             <section class="chart-grid">
               <article class="panel">
                 <div class="panel-header">
-                  <h2>Required items not recorded</h2>
+                  <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>Required items not recorded</h2>
                   <p>Required (Red/White) items at intervals already passed with no matching service on record.</p>
                 </div>
                 <ul id="mhMissed" class="source-list"></ul>
               </article>
               <article class="panel">
                 <div class="panel-header">
-                  <h2>Recorded work not on the schedule</h2>
+                  <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>Recorded work not on the schedule</h2>
                   <p>Services performed at a mileage where the schedule does not call for them.</p>
                 </div>
                 <ul id="mhOffSchedule" class="source-list"></ul>
@@ -521,14 +565,16 @@
             <section class="chart-grid">
               <article class="panel">
                 <div class="panel-header">
-                  <h2>Open recommendations</h2>
+                  <span class="layer-tag layer-data">Data · basis: shop write-up</span>
+            <h2>Open recommendations</h2>
                   <p>Items the shop recommended but the owner has not had done.</p>
                 </div>
                 <ul id="mhRecommendations" class="source-list"></ul>
               </article>
               <article class="panel">
                 <div class="panel-header">
-                  <h2>Data gaps to confirm</h2>
+                  <span class="layer-tag layer-data">Data · basis: record review</span>
+            <h2>Data gaps to confirm</h2>
                   <p>Points in the record that need checking before the totals are relied on.</p>
                 </div>
                 <ul id="mhGaps" class="source-list"></ul>
@@ -537,7 +583,8 @@
 
             <section class="panel">
               <div class="panel-header">
-                <h2>Package detail (70K and 80K services)</h2>
+                <span class="layer-tag layer-data">Data · basis: invoice</span>
+            <h2>Package detail (70K and 80K services)</h2>
                 <p>Each operation on the factory maintenance package, matched to its schedule item where one exists.</p>
               </div>
               <div class="table-wrap">

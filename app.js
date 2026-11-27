@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "tacoma-lifecycle-cost-overrides-v3";
+  const DECISION_KEY = "tacoma-decisions-v1";
   const COSTS_CHANGED = "tacoma:costs-changed";
   const MS_PER_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
   const MAX_MILEAGE = 500000;
@@ -66,6 +67,10 @@
       valueChart: document.querySelector("#valueChart"),
       timelineBody: document.querySelector("#timelineBody"),
       timelineWrap: document.querySelector("#timelineWrap"),
+      knowledgeLines: document.querySelector("#knowledgeLines"),
+      decisionList: document.querySelector("#decisionList"),
+      decisionSummary: document.querySelector("#decisionSummary"),
+      exportDecisions: document.querySelector("#exportDecisions"),
       timelineSearch: document.querySelector("#timelineSearch"),
       timelineMajorOnly: document.querySelector("#timelineMajorOnly"),
       jumpToCurrent: document.querySelector("#jumpToCurrent"),
@@ -90,6 +95,8 @@
     state.currentMileage = parseMileageText(elements.currentMileageInput.value);
     elements.currentMileageInput.value = formatDigits(state.currentMileage);
     syncViewSegments();
+
+    state.records = buildRecordIndex();
 
     attachEvents();
     render();
@@ -143,6 +150,22 @@
 
     elements.jumpToCurrent.addEventListener("click", jumpToCurrent);
 
+    elements.decisionList.addEventListener("click", (event) => {
+      const button = event.target.closest(".decision-btn");
+      if (!button) return;
+      saveDecisionFields(button.dataset.key, { decision: button.dataset.decision, decidedAt: new Date().toISOString() });
+      renderDecisionList(state.nextDecision);
+      renderTimelineRows();
+    });
+
+    elements.decisionList.addEventListener("change", (event) => {
+      const input = event.target.closest(".decision-reason");
+      if (!input) return;
+      saveDecisionFields(input.dataset.key, { note: input.value.trim() });
+    });
+
+    elements.exportDecisions.addEventListener("click", exportDecisions);
+
     elements.resetCosts.addEventListener("click", () => {
       state.costOverrides = {};
       localStorage.removeItem(STORAGE_KEY);
@@ -189,6 +212,7 @@
     elements.valueAt500k.textContent = formatMoney(valueModel.valueAt500k);
     elements.valueModelSummary.textContent = `${state.data.valueModel.vehicle}. Baseline purchase price ${formatMoney(state.data.valueModel.purchasePrice)} in August 2022, with a modeled current private-party value anchored at ${formatMoney(valueModel.currentPrivateValue)} at ${formatMileage(state.currentMileage)} in ${titleCase(state.conditionMode)} condition.`;
     renderNextMaintenanceDecision(nextPackage);
+    renderKnowledgeLines(model, valueModel, nextPackage);
 
     renderLifecycleChart(model.timeline, valueModel.timelineValues);
     renderServiceBars(model.serviceTotals);
@@ -599,7 +623,15 @@
 
   function renderNextMaintenanceDecision(decision) {
     elements.worthItCall.textContent = decision.call;
-    elements.worthItSubtext.textContent = decision.subtext;
+    const unrecorded = decision.nextEntry.requiredItems.filter((item) => {
+      const status = coverageFor(item.serviceId).status;
+      return status === "none" || status === "later";
+    });
+    const gapNote = unrecorded.length
+      ? ` ${unrecorded.length} required item${unrecorded.length > 1 ? "s" : ""} at this stop ${unrecorded.length > 1 ? "have" : "has"} no record in your history, so the real cost of this stop is less certain.`
+      : "";
+    elements.worthItSubtext.textContent = decision.subtext + gapNote;
+    state.nextDecision = decision;
     elements.liveCurrentValue.textContent = formatMoney(decision.truckValueNow);
     elements.nextIntervalMileage.textContent = formatMileage(decision.nextEntry.mileage);
     elements.nextRequiredCost.textContent = formatMoney(decision.nextEntry.requiredCost);
@@ -608,6 +640,7 @@
     elements.nextMaxPct.textContent = formatPercent(decision.maxPct);
     elements.nextRequiredItems.innerHTML = renderPills(decision.nextEntry.requiredItems);
     elements.nextOptionalItems.innerHTML = renderPills(decision.nextEntry.asNeededItems, { optional: true });
+    renderDecisionList(decision);
   }
 
   // Services scheduled at every stop of a cycle are routine; the rest are milestone work.
@@ -643,6 +676,7 @@
     const { timeline, routineIds } = state.timelineView;
     const search = state.timelineFilter.text.trim().toLowerCase();
     const currentStop = lastStopAtOrBelow(timeline, state.currentMileage);
+    const savedDecisions = loadDecisions();
 
     const rows = timeline.filter((entry) => {
       if (state.timelineFilter.majorOnly && !isMajorStop(entry, routineIds)) {
@@ -664,9 +698,11 @@
             if (isMajorStop(entry, routineIds)) classes.push("row-major");
             if (isCurrent) classes.push("row-current");
             const here = isCurrent ? ' <span class="here-tag">You are here</span>' : "";
+            const decidedCount = Object.keys(savedDecisions).filter((key) => key.startsWith(`${entry.mileage}:`)).length;
+            const decided = decidedCount ? ` <span class="decided-tag">${decidedCount} decided</span>` : "";
             return `
               <tr class="${classes.join(" ")}">
-                <td>${formatMileage(entry.mileage)}${here}</td>
+                <td>${formatMileage(entry.mileage)}${here}${decided}</td>
                 <td>${entry.cycleNumber}</td>
                 <td>${renderPills(entry.requiredItems, { routineIds })}</td>
                 <td>${renderPills(entry.asNeededItems, { optional: true, routineIds })}</td>
@@ -893,6 +929,163 @@
     } catch {
       return {};
     }
+  }
+
+  // ---------- Data -> Wisdom: record coverage, knowledge lines, decision log ----------
+
+  // serviceId -> ascending odometer readings of every recorded visit that included the service.
+  function buildRecordIndex() {
+    const index = new Map();
+    for (const visit of window.TACOMA_MAINTENANCE_HISTORY?.visits || []) {
+      for (const service of visit.services || []) {
+        for (const id of service.ids || []) {
+          if (!index.has(id)) index.set(id, []);
+          index.get(id).push(visit.odometer);
+        }
+      }
+    }
+    for (const readings of index.values()) readings.sort((a, b) => a - b);
+    return index;
+  }
+
+  // Miles between a required service's stops in the schedule (its first two occurrences).
+  function serviceSpacingMiles(serviceId) {
+    const ks = state.data.intervals
+      .filter((interval) => interval.required.some((item) => item.serviceId === serviceId))
+      .map((interval) => interval.intervalK)
+      .sort((a, b) => a - b);
+    if (ks.length >= 2) return (ks[1] - ks[0]) * 1000;
+    if (ks.length === 1) return state.data.assumptions.cycleMileage;
+    return null;
+  }
+
+  // Whether the history backs up a service at the current mileage.
+  function coverageFor(serviceId) {
+    const readings = state.records.get(serviceId) || [];
+    const last = readings.filter((odometer) => odometer <= state.currentMileage).pop();
+    if (last === undefined) {
+      if (!readings.length) return { status: "none", text: "No record on file" };
+      return { status: "later", text: `No record yet; first on file at ${formatMileage(readings[0])}` };
+    }
+    const spacing = serviceSpacingMiles(serviceId);
+    if (spacing && state.currentMileage - last > spacing * 1.25) {
+      return { status: "overdue", text: `Overdue: last recorded ${formatMileage(last)}` };
+    }
+    return { status: "ok", text: `Last recorded ${formatMileage(last)}` };
+  }
+
+  function renderKnowledgeLines(model, valueModel, decision) {
+    const target = state.targetMileage;
+    const required = findCrossing(model.timeline, valueModel.timelineValues, "runningRequired", "Required");
+    const max = findCrossing(model.timeline, valueModel.timelineValues, "runningMax", "Max");
+    const ratio = valueModel.selectedMaintenanceToValueRatio;
+    const basis = state.viewMode === "required" ? "required" : "maximum";
+    const lines = [];
+
+    lines.push(
+      required
+        ? `Required maintenance passes the projected truck value at about ${formatMileage(required.mileage)}.`
+        : `Required maintenance stays below the projected truck value through ${formatMileage(target)}.`,
+    );
+    if (max && (!required || max.mileage !== required.mileage)) {
+      lines.push(`With as-needed work included, maintenance passes the projected value at about ${formatMileage(max.mileage)}.`);
+    }
+    lines.push(
+      `At ${formatMileage(target)}, ${basis} maintenance totals ${formatMoney(valueModel.selectedMaintenance)} against a projected value of ${formatMoney(valueModel.selectedProjectedValue)}, a ratio of ${(ratio * 100).toFixed(0)}%.`,
+    );
+    lines.push(
+      ratio >= 1
+        ? "Upkeep now costs more than the truck is projected to be worth, so each new service is a decision about keeping the truck, not about its market value."
+        : "Upkeep is still below projected value, so the truck can absorb the planned work.",
+    );
+    lines.push(
+      `Projected value falls from ${formatCompact(valueModel.currentPrivateValue)} today to ${formatCompact(valueModel.selectedProjectedValue)} at ${formatMileage(target)}, because age and miles above the typical pace both reduce the modeled value.`,
+    );
+    lines.push(
+      `The next stop at ${formatMileage(decision.nextEntry.mileage)} needs ${formatMoney(decision.nextEntry.requiredCost)} of required work, ${formatPercent(decision.requiredPct)} of today's value.`,
+    );
+    elements.knowledgeLines.innerHTML = lines.map((line) => `<li>${line}</li>`).join("");
+  }
+
+  function renderDecisionList(decision) {
+    if (!decision) return;
+    const stop = decision.nextEntry.mileage;
+    const saved = loadDecisions();
+    const items = [
+      ...decision.nextEntry.requiredItems.map((item) => ({ ...item, kind: "Required" })),
+      ...decision.nextEntry.asNeededItems.map((item) => ({ ...item, kind: "As-needed" })),
+    ];
+    const decidedCount = items.filter((item) => saved[decisionKey(stop, item.serviceId)]?.decision).length;
+    elements.decisionSummary.textContent = items.length
+      ? `${decidedCount} of ${items.length} items decided for the ${formatMileage(stop)} stop.`
+      : "";
+
+    elements.decisionList.innerHTML = items.length
+      ? items
+          .map((item) => {
+            const key = decisionKey(stop, item.serviceId);
+            const entry = saved[key] || {};
+            const coverage = coverageFor(item.serviceId);
+            const buttons = ["Do", "Defer", "Skip"]
+              .map((choice) => `<button type="button" class="decision-btn${entry.decision === choice ? " active" : ""}" data-key="${key}" data-decision="${choice}">${choice}</button>`)
+              .join("");
+            return `
+              <div class="decision-row">
+                <div class="decision-row-head">
+                  <strong>${escapeHtml(item.service)}</strong>
+                  <span class="money-tag">${formatMoney(item.cost)}</span>
+                  <span class="kind-tag kind-${item.kind === "Required" ? "required" : "optional"}">${item.kind}</span>
+                  <span class="coverage coverage-${coverage.status}">${coverage.text}</span>
+                </div>
+                <div class="decision-controls">
+                  ${buttons}
+                  <input type="text" class="decision-reason" data-key="${key}" placeholder="Reason (optional)" value="${escapeHtml(entry.note || "")}" />
+                </div>
+              </div>`;
+          })
+          .join("")
+      : '<p class="control-note">No scheduled items at this stop.</p>';
+  }
+
+  function decisionKey(stop, serviceId) {
+    return `${stop}:${serviceId}`;
+  }
+
+  function saveDecisionFields(key, fields) {
+    const [stop, serviceId] = key.split(":").map(Number);
+    const item = [...(state.nextDecision?.nextEntry.requiredItems || []), ...(state.nextDecision?.nextEntry.asNeededItems || [])]
+      .find((candidate) => candidate.serviceId === serviceId);
+    const saved = loadDecisions();
+    saved[key] = { ...(saved[key] || {}), stop, serviceId, service: item?.service || saved[key]?.service || "", ...fields };
+    try {
+      localStorage.setItem(DECISION_KEY, JSON.stringify(saved));
+    } catch {
+      elements.decisionSummary.textContent = "Browser storage is unavailable, so this decision was not saved.";
+    }
+  }
+
+  function loadDecisions() {
+    try {
+      return JSON.parse(localStorage.getItem(DECISION_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function exportDecisions() {
+    const payload = { exportedAt: new Date().toISOString(), decisions: loadDecisions() };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "decisions.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   }
 
   function formatMoney(value) {
