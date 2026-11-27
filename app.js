@@ -2,6 +2,7 @@
   const STORAGE_KEY = "tacoma-lifecycle-cost-overrides-v3";
   const COSTS_CHANGED = "tacoma:costs-changed";
   const MS_PER_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
+  const MAX_MILEAGE = 500000;
 
   const CONDITION_MULTIPLIERS = {
     fair: 0.9335,
@@ -17,6 +18,8 @@
     viewMode: "required",
     conditionMode: "good",
     currentMileage: 75000,
+    timelineFilter: { text: "", majorOnly: false },
+    timelineView: null,
   };
 
   let elements;
@@ -34,7 +37,7 @@
       targetMileage: document.querySelector("#targetMileage"),
       targetMileageValue: document.querySelector("#targetMileageValue"),
       currentMileageInput: document.querySelector("#currentMileageInput"),
-      viewMode: document.querySelector("#viewMode"),
+      viewSegments: [...document.querySelectorAll(".segment")],
       conditionMode: document.querySelector("#conditionMode"),
       requiredTotal: document.querySelector("#requiredTotal"),
       maxTotal: document.querySelector("#maxTotal"),
@@ -42,6 +45,7 @@
       eventCount: document.querySelector("#eventCount"),
       projectedValue: document.querySelector("#projectedValue"),
       maintenanceValueRatio: document.querySelector("#maintenanceValueRatio"),
+      maintenanceValueSub: document.querySelector("#maintenanceValueSub"),
       currentValueAnchor: document.querySelector("#currentValueAnchor"),
       currentTradeAnchor: document.querySelector("#currentTradeAnchor"),
       mileagePenalty: document.querySelector("#mileagePenalty"),
@@ -61,6 +65,10 @@
       serviceBars: document.querySelector("#serviceBars"),
       valueChart: document.querySelector("#valueChart"),
       timelineBody: document.querySelector("#timelineBody"),
+      timelineWrap: document.querySelector("#timelineWrap"),
+      timelineSearch: document.querySelector("#timelineSearch"),
+      timelineMajorOnly: document.querySelector("#timelineMajorOnly"),
+      jumpToCurrent: document.querySelector("#jumpToCurrent"),
       inflectionBody: document.querySelector("#inflectionBody"),
       costTableBody: document.querySelector("#costTableBody"),
       sourcesList: document.querySelector("#sourcesList"),
@@ -79,9 +87,9 @@
 
     state.costOverrides = loadOverrides();
     state.targetMileage = Number(elements.targetMileage.value);
-    state.viewMode = elements.viewMode.value;
-    state.conditionMode = elements.conditionMode.value;
-    state.currentMileage = Number(elements.currentMileageInput.value);
+    state.currentMileage = parseMileageText(elements.currentMileageInput.value);
+    elements.currentMileageInput.value = formatDigits(state.currentMileage);
+    syncViewSegments();
 
     attachEvents();
     render();
@@ -99,20 +107,41 @@
       render();
     });
 
-    elements.viewMode.addEventListener("change", (event) => {
-      state.viewMode = event.target.value;
+    for (const segment of elements.viewSegments) {
+      segment.addEventListener("click", () => {
+        state.viewMode = segment.dataset.view;
+        syncViewSegments();
+        render();
+      });
+    }
+
+    elements.currentMileageInput.addEventListener("input", (event) => {
+      const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
+      state.currentMileage = Math.min(MAX_MILEAGE, Number(digits) || 0);
+      event.target.value = digits ? formatDigits(Number(digits)) : "";
       render();
     });
 
-    elements.currentMileageInput.addEventListener("input", (event) => {
-      state.currentMileage = Math.max(0, Math.min(500000, Number(event.target.value) || 0));
-      render();
+    elements.currentMileageInput.addEventListener("blur", () => {
+      elements.currentMileageInput.value = formatDigits(state.currentMileage);
     });
 
     elements.conditionMode.addEventListener("change", (event) => {
       state.conditionMode = event.target.value;
       render();
     });
+
+    elements.timelineSearch.addEventListener("input", (event) => {
+      state.timelineFilter.text = event.target.value;
+      renderTimelineRows();
+    });
+
+    elements.timelineMajorOnly.addEventListener("change", (event) => {
+      state.timelineFilter.majorOnly = event.target.checked;
+      renderTimelineRows();
+    });
+
+    elements.jumpToCurrent.addEventListener("click", jumpToCurrent);
 
     elements.resetCosts.addEventListener("click", () => {
       state.costOverrides = {};
@@ -133,6 +162,14 @@
     }
   }
 
+  function syncViewSegments() {
+    for (const segment of elements.viewSegments) {
+      const active = segment.dataset.view === state.viewMode;
+      segment.classList.toggle("active", active);
+      segment.setAttribute("aria-checked", String(active));
+    }
+  }
+
   function render() {
     const model = buildLifecycleModel();
     const valueModel = buildTruckValueModel(model.timeline);
@@ -145,7 +182,7 @@
     elements.avgPer10k.textContent = formatMoney(model.averagePer10k);
     elements.eventCount.textContent = model.timeline.length.toLocaleString();
     elements.projectedValue.textContent = formatMoney(valueModel.selectedProjectedValue);
-    elements.maintenanceValueRatio.textContent = `${(valueModel.selectedMaintenanceToValueRatio * 100).toFixed(1)}%`;
+    renderMaintenanceValueKpi(valueModel);
     elements.currentValueAnchor.textContent = formatMoney(valueModel.currentPrivateValue);
     elements.currentTradeAnchor.textContent = formatMoney(valueModel.currentTradeValue);
     elements.mileagePenalty.textContent = `${(valueModel.currentMileagePenalty * 100).toFixed(1)}% of same-age typical-mile value`;
@@ -153,13 +190,22 @@
     elements.valueModelSummary.textContent = `${state.data.valueModel.vehicle}. Baseline purchase price ${formatMoney(state.data.valueModel.purchasePrice)} in August 2022, with a modeled current private-party value anchored at ${formatMoney(valueModel.currentPrivateValue)} at ${formatMileage(state.currentMileage)} in ${titleCase(state.conditionMode)} condition.`;
     renderNextMaintenanceDecision(nextPackage);
 
-    renderLifecycleChart(model.timeline);
+    renderLifecycleChart(model.timeline, valueModel.timelineValues);
     renderServiceBars(model.serviceTotals);
     renderValueChart(model.timeline, valueModel.timelineValues);
-    renderTimeline(model.timeline, valueModel.valueByMileage);
+    renderTimeline(model.timeline, valueModel.valueByMileage, findRoutineServiceIds(model.timeline));
     renderInflectionTable(model.timeline, valueModel.valueByMileage);
     renderCostTable(model.serviceUsage, valueModel.valueByMileage);
     renderSources();
+  }
+
+  function renderMaintenanceValueKpi(valueModel) {
+    const ratio = valueModel.selectedMaintenanceToValueRatio;
+    const tone = ratio < 0.5 ? "ratio-ok" : ratio < 1 ? "ratio-warn" : "ratio-bad";
+    elements.maintenanceValueRatio.textContent = `${(ratio * 100).toFixed(1)}%`;
+    elements.maintenanceValueRatio.className = `kpi-value ${tone}`;
+    elements.maintenanceValueSub.textContent =
+      `${formatCompact(valueModel.selectedMaintenance)} spent vs. ${formatCompact(valueModel.selectedProjectedValue)} projected value`;
   }
 
   function buildLifecycleModel() {
@@ -245,15 +291,13 @@
       .filter((service) => service.totalCost > 0)
       .sort((a, b) => b.totalCost - a.totalCost);
 
-    const selectedTotal = state.viewMode === "required" ? runningRequired : runningMax;
-
     return {
       timeline,
       serviceUsage: [...serviceMap.values()].sort((a, b) => a.id - b.id),
       serviceTotals,
       requiredTotal: runningRequired,
       maxTotal: runningMax,
-      averagePer10k: selectedTotal / (state.targetMileage / 10000),
+      averagePer10k: (state.viewMode === "required" ? runningRequired : runningMax) / (state.targetMileage / 10000),
     };
   }
 
@@ -327,6 +371,7 @@
       valueByMileage,
       timelineValues,
       selectedProjectedValue,
+      selectedMaintenance,
       selectedMaintenanceToValueRatio: selectedProjectedValue > 0 ? selectedMaintenance / selectedProjectedValue : 0,
       valueAt500k: timelineValues[timelineValues.length - 1]?.projectedValue || config.salvageFloor,
     };
@@ -406,36 +451,87 @@
     return Math.exp(Math.log(last.residual) + annualDecay * (ageYears - last.ageYears));
   }
 
-  function renderLifecycleChart(timeline) {
-    const layout = basePlotLayout("Mileage", "USD");
+  function renderLifecycleChart(timeline, timelineValues) {
+    const traces = [
+      {
+        x: timeline.map((item) => item.mileage),
+        y: timeline.map((item) => item.runningRequired),
+        name: "Required cumulative cost",
+        type: "scatter",
+        mode: "lines",
+        line: { color: "#8b3f1f", width: 3 },
+        hovertemplate: "Required cumulative: %{y:$,.0f}<extra></extra>",
+      },
+      {
+        x: timeline.map((item) => item.mileage),
+        y: timeline.map((item) => item.runningMax),
+        name: "Max cumulative cost",
+        type: "scatter",
+        mode: "lines",
+        line: { color: "#1f6f78", width: 3 },
+        fill: "tonexty",
+        fillcolor: "rgba(31,111,120,0.08)",
+        hovertemplate: "Max cumulative: %{y:$,.0f}<extra></extra>",
+      },
+      {
+        x: timelineValues.map((item) => item.mileage),
+        y: timelineValues.map((item) => item.projectedValue),
+        name: "Projected truck value",
+        type: "scatter",
+        mode: "lines",
+        line: { color: "#c68a2e", width: 2.5, dash: "dash" },
+        hovertemplate: "Est. truck value: %{y:$,.0f}<extra></extra>",
+      },
+    ];
+
+    const crossings = [
+      findCrossing(timeline, timelineValues, "runningRequired", "Required"),
+      findCrossing(timeline, timelineValues, "runningMax", "Max"),
+    ].filter(Boolean);
+
+    if (crossings.length) {
+      traces.push({
+        x: crossings.map((item) => item.mileage),
+        y: crossings.map((item) => item.cost),
+        name: "Cost passes truck value",
+        type: "scatter",
+        mode: "markers",
+        marker: {
+          size: 13,
+          symbol: "x",
+          color: crossings.map((item) => (item.label === "Required" ? "#8b3f1f" : "#1f6f78")),
+          line: { width: 2 },
+        },
+        text: crossings.map((item) => `${item.label} cost passes truck value at ${formatMileage(item.mileage)}`),
+        hovertemplate: "%{text}<extra></extra>",
+      });
+    }
+
+    const base = basePlotLayout("Mileage (mi)", "USD");
     Plotly.react(
       elements.lineChart,
-      [
-        {
-          x: timeline.map((item) => item.mileage),
-          y: timeline.map((item) => item.runningRequired),
-          name: "Required cumulative cost",
-          type: "scatter",
-          mode: "lines",
-          line: { color: "#8b3f1f", width: 3 },
-        },
-        {
-          x: timeline.map((item) => item.mileage),
-          y: timeline.map((item) => item.runningMax),
-          name: "Max cumulative cost",
-          type: "scatter",
-          mode: "lines",
-          line: { color: "#1f6f78", width: 3 },
-          fill: "tonexty",
-          fillcolor: "rgba(31,111,120,0.08)",
-        },
-      ],
+      traces,
       {
-        ...layout,
+        ...base,
+        hovermode: "x unified",
+        xaxis: { ...base.xaxis, hoverformat: ",.0f" },
+        yaxis: { ...base.yaxis, hoverformat: "$,.0f" },
         margin: { l: 70, r: 20, t: 10, b: 55 },
       },
       { responsive: true, displayModeBar: false },
     );
+  }
+
+  // First stop where cumulative cost reaches the projected truck value.
+  function findCrossing(timeline, timelineValues, key, label) {
+    for (let index = 0; index < timeline.length; index += 1) {
+      const value = timelineValues[index]?.projectedValue;
+      const cost = timeline[index][key];
+      if (value && cost >= value) {
+        return { mileage: timeline[index].mileage, cost, label };
+      }
+    }
+    return null;
   }
 
   function renderServiceBars(serviceTotals) {
@@ -511,29 +607,110 @@
     elements.nextRequiredPct.textContent = formatPercent(decision.requiredPct);
     elements.nextMaxPct.textContent = formatPercent(decision.maxPct);
     elements.nextRequiredItems.innerHTML = renderPills(decision.nextEntry.requiredItems);
-    elements.nextOptionalItems.innerHTML = renderPills(decision.nextEntry.asNeededItems);
+    elements.nextOptionalItems.innerHTML = renderPills(decision.nextEntry.asNeededItems, { optional: true });
   }
 
-  function renderTimeline(timeline, valueByMileage) {
-    elements.timelineBody.innerHTML = timeline
-      .map(
-        (entry) => `
-          <tr>
-            <td>${formatMileage(entry.mileage)}</td>
-            <td>${entry.cycleNumber}</td>
-            <td>${renderPills(entry.requiredItems)}</td>
-            <td>${renderPills(entry.asNeededItems)}</td>
-            <td>${formatMoney(entry.requiredCost)}</td>
-            <td>${formatMoney(entry.maxCost)}</td>
-          </tr>
-        `,
-      )
-      .join("");
+  // Services scheduled at every stop of a cycle are routine; the rest are milestone work.
+  function findRoutineServiceIds(timeline) {
+    const perCycle = timeline.filter((entry) => entry.cycleNumber === 1).length;
+    const counts = new Map();
+    for (const entry of timeline) {
+      if (entry.cycleNumber !== 1) {
+        continue;
+      }
+      const ids = new Set([...entry.requiredItems, ...entry.asNeededItems].map((item) => item.serviceId));
+      for (const id of ids) {
+        counts.set(id, (counts.get(id) || 0) + 1);
+      }
+    }
+    return new Set([...counts].filter(([, count]) => perCycle > 0 && count >= perCycle).map(([id]) => id));
+  }
+
+  function renderTimeline(timeline, valueByMileage, routineIds) {
+    state.timelineView = { timeline, routineIds };
+    renderTimelineRows();
 
     const selectedValue = valueByMileage.get(state.targetMileage);
     if (selectedValue) {
       elements.projectedValue.textContent = formatMoney(selectedValue);
     }
+  }
+
+  function renderTimelineRows() {
+    if (!state.timelineView) {
+      return;
+    }
+    const { timeline, routineIds } = state.timelineView;
+    const search = state.timelineFilter.text.trim().toLowerCase();
+    const currentStop = lastStopAtOrBelow(timeline, state.currentMileage);
+
+    const rows = timeline.filter((entry) => {
+      if (state.timelineFilter.majorOnly && !isMajorStop(entry, routineIds)) {
+        return false;
+      }
+      if (!search) {
+        return true;
+      }
+      return [...entry.requiredItems, ...entry.asNeededItems].some((item) =>
+        item.service.toLowerCase().includes(search),
+      );
+    });
+
+    elements.timelineBody.innerHTML = rows.length
+      ? rows
+          .map((entry) => {
+            const isCurrent = currentStop !== null && entry.mileage === currentStop.mileage;
+            const classes = [];
+            if (isMajorStop(entry, routineIds)) classes.push("row-major");
+            if (isCurrent) classes.push("row-current");
+            const here = isCurrent ? ' <span class="here-tag">You are here</span>' : "";
+            return `
+              <tr class="${classes.join(" ")}">
+                <td>${formatMileage(entry.mileage)}${here}</td>
+                <td>${entry.cycleNumber}</td>
+                <td>${renderPills(entry.requiredItems, { routineIds })}</td>
+                <td>${renderPills(entry.asNeededItems, { optional: true, routineIds })}</td>
+                <td>${formatMoney(entry.requiredCost)}</td>
+                <td>${formatMoney(entry.maxCost)}</td>
+              </tr>
+            `;
+          })
+          .join("")
+      : '<tr><td colspan="6">No intervals match this filter.</td></tr>';
+  }
+
+  function isMajorStop(entry, routineIds) {
+    return entry.requiredItems.some((item) => !routineIds.has(item.serviceId));
+  }
+
+  function lastStopAtOrBelow(timeline, mileage) {
+    let match = null;
+    for (const entry of timeline) {
+      if (entry.mileage <= mileage) {
+        match = entry;
+      }
+    }
+    return match;
+  }
+
+  function jumpToCurrent() {
+    if (!elements.timelineBody.querySelector(".row-current")) {
+      state.timelineFilter = { text: "", majorOnly: false };
+      elements.timelineSearch.value = "";
+      elements.timelineMajorOnly.checked = false;
+      renderTimelineRows();
+    }
+
+    const row = elements.timelineBody.querySelector(".row-current");
+    if (!row) {
+      return;
+    }
+    const wrap = elements.timelineWrap;
+    const offset = row.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+    wrap.scrollTo({
+      top: wrap.scrollTop + offset - (wrap.clientHeight - row.offsetHeight) / 2,
+      behavior: "smooth",
+    });
   }
 
   function renderInflectionTable(timeline, valueByMileage) {
@@ -656,12 +833,19 @@
     };
   }
 
-  function renderPills(items) {
+  // Pills for a list of schedule items. Optional items get a dashed, warm style.
+  // With routineIds, routine services are muted and milestone services are emphasized.
+  function renderPills(items, { optional = false, routineIds = null } = {}) {
     if (!items.length) {
-      return '<span class="pill">None</span>';
+      return '<span class="pill pill-empty">None</span>';
     }
     return items
-      .map((item) => `<span class="pill">${item.service} | ${formatMoney(item.cost)}</span>`)
+      .map((item) => {
+        const classes = ["pill"];
+        if (optional) classes.push("pill-optional");
+        if (routineIds) classes.push(routineIds.has(item.serviceId) ? "pill-routine" : "pill-major");
+        return `<span class="${classes.join(" ")}">${item.service} | ${formatMoney(item.cost)}</span>`;
+      })
       .join("");
   }
 
@@ -719,12 +903,25 @@
     }).format(value);
   }
 
+  function formatCompact(value) {
+    return Math.abs(value) >= 1000 ? `$${(value / 1000).toFixed(1)}k` : formatMoney(value);
+  }
+
   function formatPercent(value) {
     return `${(value * 100).toFixed(1)}%`;
   }
 
   function formatMileage(value) {
     return `${Math.round(value).toLocaleString()} mi`;
+  }
+
+  // Digits with thousands separators, no unit (the field shows "mi" as a suffix).
+  function formatDigits(value) {
+    return Math.round(value).toLocaleString("en-US");
+  }
+
+  function parseMileageText(text) {
+    return Math.min(MAX_MILEAGE, Number(String(text).replace(/\D/g, "")) || 0);
   }
 
   function titleCase(value) {

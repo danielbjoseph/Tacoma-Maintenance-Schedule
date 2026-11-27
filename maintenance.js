@@ -51,8 +51,17 @@
 
     data = prepare(schedule, history);
     data.schedule = schedule;
-    els.now.value = data.latestOdometer;
+    els.now.value = Math.round(data.latestOdometer).toLocaleString("en-US");
     els.milesPerYear.value = Math.round(data.defaultMilesPerYear);
+
+    // Comma-format the mileage as it is typed; the formatter runs before the rerender listener below.
+    els.now.addEventListener("input", () => {
+      const digits = els.now.value.replace(/\D/g, "").slice(0, 6);
+      els.now.value = digits ? Number(digits).toLocaleString("en-US") : "";
+    });
+    els.now.addEventListener("blur", () => {
+      els.now.value = readNow().toLocaleString("en-US");
+    });
 
     const rerender = () => update();
     for (const input of [els.now, els.horizon, els.milesPerYear, els.costMode]) {
@@ -83,8 +92,13 @@
     });
   }
 
+  // Reads the comma-formatted mileage field as a number, clamped to the schedule range.
+  function readNow() {
+    return clamp(Number(els.now.value.replace(/\D/g, "")) || 0, 0, MAX_MILES);
+  }
+
   function state() {
-    const now = clamp(Number(els.now.value) || 0, 0, MAX_MILES);
+    const now = readNow();
     const horizon = clamp(Number(els.horizon.value) || 25000, STEP, 50000);
     const mpy = Math.max(1000, Number(els.milesPerYear.value) || data.defaultMilesPerYear);
     return { now, horizon, mpy, costMode: els.costMode.value };

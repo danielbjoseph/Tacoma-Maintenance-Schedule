@@ -61,7 +61,7 @@ select {
 }
 
 .hero-copy {
-  padding: 32px;
+  padding: 22px 26px;
 }
 
 .eyebrow {
@@ -74,17 +74,16 @@ select {
 
 .hero h1 {
   margin: 0;
-  font-size: clamp(2rem, 4vw, 4rem);
-  line-height: 0.95;
-  max-width: 12ch;
+  font-size: clamp(1.5rem, 2.4vw, 2.3rem);
+  line-height: 1.05;
 }
 
 .hero-text {
-  margin: 18px 0 0;
-  max-width: 60ch;
+  margin: 10px 0 0;
+  max-width: 62ch;
   color: var(--muted);
-  font-size: 1.05rem;
-  line-height: 1.6;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
 .hero-card {
@@ -357,13 +356,39 @@ th {
 
 .pill {
   display: inline-block;
-  padding: 4px 8px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
   border-radius: 999px;
   font-size: 0.78rem;
   margin-right: 6px;
   margin-bottom: 6px;
   background: rgba(31, 111, 120, 0.08);
   color: var(--teal);
+}
+
+/* Optional / as-needed items: dashed, warm amber, so they never read as mandatory work */
+.pill-optional {
+  background: rgba(198, 138, 46, 0.12);
+  color: #7a5415;
+  border: 1px dashed rgba(198, 138, 46, 0.75);
+}
+
+/* Interval timeline: routine services muted, milestone services emphasized */
+.pill-routine {
+  opacity: 0.5;
+}
+
+.pill-major {
+  background: rgba(139, 63, 31, 0.14);
+  color: var(--brand-strong);
+  border-color: rgba(139, 63, 31, 0.25);
+  font-weight: 600;
+}
+
+.pill-empty {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line);
 }
 
 .money-input {
@@ -688,5 +713,246 @@ th {
   .subtab-bar {
     width: 100%;
     border-radius: 18px;
+  }
+}
+
+/* Hero: model note sits behind a ? toggle instead of taking up the top-right */
+.hero {
+  align-items: start;
+}
+
+.hero-card.model-note {
+  display: block;
+  padding: 16px 22px;
+}
+
+.model-note summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.model-note summary::-webkit-details-marker {
+  display: none;
+}
+
+.model-note .hero-value {
+  margin-top: 10px;
+  font-size: 0.95rem;
+}
+
+.help-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* Controls: terracotta slider, live value pill, comma-formatted mileage */
+input[type="range"] {
+  accent-color: var(--brand);
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.label-row label {
+  margin-bottom: 0;
+}
+
+.value-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(139, 63, 31, 0.1);
+  color: var(--brand-strong);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.tick-labels {
+  position: relative;
+  height: 1.2em;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.tick-labels span {
+  position: absolute;
+  left: 0;
+}
+
+.tick-labels span:nth-child(2) {
+  left: 37.5%;
+  transform: translateX(-50%);
+}
+
+.tick-labels span:nth-child(3) {
+  left: 100%;
+  transform: translateX(-100%);
+}
+
+.mileage-field {
+  position: relative;
+}
+
+.mileage-field input {
+  padding: 10px 48px 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(31, 42, 43, 0.18);
+  background: #fff;
+  font-size: 1.05rem;
+}
+
+.field-suffix {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* Cost view: segmented toggle */
+.segmented {
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(31, 42, 43, 0.06);
+  border: 1px solid var(--line);
+}
+
+.segment {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.segment.active {
+  background: var(--brand-strong);
+  color: #fffaf1;
+}
+
+/* Marks KPIs and charts that respond to the cost view toggle */
+.responds-tag {
+  font-style: normal;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  margin-left: 6px;
+  border-radius: 999px;
+  border: 1px dashed var(--teal);
+  color: var(--teal);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* KPI context: spend vs. value, color-coded by ratio */
+.kpi-sub {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.ratio-ok {
+  color: #067647;
+}
+
+.ratio-warn {
+  color: #b54708;
+}
+
+.ratio-bad {
+  color: #b42318;
+}
+
+/* Interval timeline tools and row emphasis */
+.timeline-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.timeline-tools input[type="search"] {
+  min-width: 260px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(31, 42, 43, 0.18);
+  background: #fff;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.timeline-wrap {
+  max-height: 560px;
+}
+
+tr.row-major td {
+  background: rgba(139, 63, 31, 0.04);
+}
+
+tr.row-current td {
+  background: rgba(31, 111, 120, 0.14);
+}
+
+tr.row-current td:first-child {
+  box-shadow: inset 4px 0 0 var(--teal);
+}
+
+.here-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fffaf1;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+@media (max-width: 1080px) {
+  .timeline-tools input[type="search"] {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* Four controls fit on one row on desktop, so the KPI strip stays above the fold */
+@media (min-width: 1081px) {
+  .control-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -12,17 +12,16 @@
       <header class="hero">
         <div class="hero-copy">
           <p class="eyebrow">Toyota Tacoma lifecycle costing</p>
-          <h1>See the maintenance cost curve all the way to 500,000 miles.</h1>
+          <h1>Maintenance cost curve to 500,000 miles</h1>
           <p class="hero-text">
-            This dashboard uses your populated JSON maintenance schedule, repeats the
-            0-100k plan across five 100k blocks, lets you tune each maintenance item cost live,
-            and models what your Tacoma may be worth as mileage climbs.
+            Built on the factory maintenance schedule, repeated across five 100k blocks. Tune any item's cost
+            and see what the truck may be worth as mileage climbs.
           </p>
         </div>
-        <div class="hero-card">
-          <div class="hero-label">Model assumption</div>
+        <details class="hero-card model-note">
+          <summary>Model assumptions <span class="help-dot" aria-hidden="true">?</span></summary>
           <div id="assumptionText" class="hero-value"></div>
-        </div>
+        </details>
       </header>
 
       <nav class="tab-bar" aria-label="Dashboard sections">
@@ -35,21 +34,32 @@
         <section class="tab-panel active" data-panel="dashboard">
           <section class="control-strip">
             <div class="control-card">
-              <label for="targetMileage">Target mileage</label>
-              <input id="targetMileage" type="range" min="100000" max="500000" step="5000" value="500000" />
-              <div class="control-value"><span id="targetMileageValue"></span></div>
+              <div class="label-row">
+                <label for="targetMileage">Target mileage</label>
+                <span id="targetMileageValue" class="value-pill"></span>
+              </div>
+              <input id="targetMileage" type="range" min="100000" max="500000" step="5000" value="500000" list="mileageTicks" />
+              <datalist id="mileageTicks">
+                <option value="100000" label="100k"></option>
+                <option value="250000" label="250k"></option>
+                <option value="500000" label="500k"></option>
+              </datalist>
+              <div class="tick-labels" aria-hidden="true"><span>100k</span><span>250k</span><span>500k</span></div>
             </div>
             <div class="control-card">
               <label for="currentMileageInput">Current mileage</label>
-              <input id="currentMileageInput" type="number" min="0" max="500000" step="1000" value="75000" />
+              <div class="mileage-field">
+                <input id="currentMileageInput" type="text" inputmode="numeric" autocomplete="off" value="75,000" />
+                <span class="field-suffix" aria-hidden="true">mi</span>
+              </div>
               <div class="control-note">Used for current truck value and the next scheduled maintenance package.</div>
             </div>
             <div class="control-card">
-              <label for="viewMode">Cost view</label>
-              <select id="viewMode">
-                <option value="required">Required only</option>
-                <option value="max">Maximum possible</option>
-              </select>
+              <label id="viewModeLabel">Cost view</label>
+              <div class="segmented" role="radiogroup" aria-labelledby="viewModeLabel">
+                <button type="button" class="segment active" data-view="required" role="radio" aria-checked="true">Required only</button>
+                <button type="button" class="segment" data-view="max" role="radio" aria-checked="false">Maximum possible</button>
+              </div>
               <div class="control-note">Maximum includes all as-needed items.</div>
             </div>
             <div class="control-card">
@@ -74,7 +84,7 @@
               <strong id="maxTotal" class="kpi-value"></strong>
             </article>
             <article class="kpi-card">
-              <span class="kpi-label">Average per 10k</span>
+              <span class="kpi-label">Average per 10k <em class="responds-tag">cost view</em></span>
               <strong id="avgPer10k" class="kpi-value"></strong>
             </article>
             <article class="kpi-card">
@@ -86,8 +96,9 @@
               <strong id="projectedValue" class="kpi-value"></strong>
             </article>
             <article class="kpi-card">
-              <span class="kpi-label">Maintenance / value</span>
+              <span class="kpi-label">Maintenance / value <em class="responds-tag">cost view</em></span>
               <strong id="maintenanceValueRatio" class="kpi-value"></strong>
+              <span id="maintenanceValueSub" class="kpi-sub"></span>
             </article>
           </section>
 
@@ -130,14 +141,17 @@
             <article class="panel">
               <div class="panel-header">
                 <h2>Cumulative lifecycle cost</h2>
-                <p>Required cost vs. max possible cost over time.</p>
+                <p>
+                  Required and max cumulative cost against the projected truck value (dashed gold). Where a cost line
+                  crosses the value line, maintenance has outweighed what the truck is worth.
+                </p>
               </div>
               <div id="lineChart" class="chart-surface"></div>
             </article>
 
             <article class="panel">
               <div class="panel-header">
-                <h2>Cost concentration by service</h2>
+                <h2>Cost concentration by service <em class="responds-tag">cost view</em></h2>
                 <p>Which maintenance items drive the most spend by your chosen mileage.</p>
               </div>
               <div id="serviceBars" class="chart-surface compact"></div>
@@ -170,9 +184,17 @@
           <section class="panel">
             <div class="panel-header">
               <h2>Interval timeline</h2>
-              <p>Every scheduled interval, including required and as-needed items.</p>
+              <p>
+                Every scheduled interval. Routine services that appear at every stop are muted, so major services stand out.
+                Your current mileage is highlighted.
+              </p>
             </div>
-            <div class="table-wrap">
+            <div class="timeline-tools">
+              <input id="timelineSearch" type="search" placeholder="Filter by part or service" aria-label="Filter by part or service" />
+              <label class="toggle"><input id="timelineMajorOnly" type="checkbox" /> Show major intervals only</label>
+              <button id="jumpToCurrent" type="button" class="secondary-button small-button">Jump to current mileage</button>
+            </div>
+            <div id="timelineWrap" class="table-wrap timeline-wrap">
               <table>
                 <thead>
                   <tr>
@@ -264,8 +286,6 @@
           <section class="panel">
             <div class="panel-header">
               <h2>Edit maintenance costs</h2>
-            <div class="panel-header">
-              <h2>Edit maintenance costs</h2>
               <p>
                 Adjust any cost below. Changes update the dashboard immediately and persist in this browser.
               </p>
@@ -294,7 +314,10 @@
           <section class="control-strip control-strip-4">
             <div class="control-card">
               <label for="mhNow">Current mileage</label>
-              <input id="mhNow" type="number" min="0" max="500000" step="500" />
+              <div class="mileage-field">
+                <input id="mhNow" type="text" inputmode="numeric" autocomplete="off" />
+                <span class="field-suffix" aria-hidden="true">mi</span>
+              </div>
               <div class="control-note">Drives status, miles since service, and the look-ahead.</div>
             </div>
             <div class="control-card">
