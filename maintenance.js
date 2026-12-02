@@ -46,6 +46,11 @@
       gaps: q("#mhGaps"),
       missed: q("#mhMissed"),
       offSchedule: q("#mhOffSchedule"),
+      nvKpis: q("#nvKpis"),
+      nvHeading: q("#nvHeading"),
+      nvSub: q("#nvSub"),
+      nvBody: q("#nvBody"),
+      nvChart: q("#nvChart"),
     };
     if (!schedule || !history || !els.doneKpis) return;
 
@@ -112,6 +117,7 @@
     const view = buildView(data, st);
     renderDone(data, st, view);
     renderComing(data, st, view);
+    renderNextVisit(data, st, view);
     renderCost(data, st, view);
     renderAudit(data);
   }
@@ -514,6 +520,117 @@
     const t = ins.tireTread32nds || {};
     const yellow = (ins.yellow || []).length ? ` · yellow: ${ins.yellow.join("; ")}` : "";
     return `Intake inspection: front linings ${b.LF}/${b.RF} mm, rear ${b.LR}/${b.RR} mm · tread ${t.LF}/${t.RF}/${t.LR}/${t.RR} in./32${yellow}`;
+  }
+
+  // ---------- Next visit: must do, could do, and what it costs ----------
+
+  function renderNextVisit(d, st, view) {
+    if (!els.nvBody) return;
+    const stop = view.stops[0] || null;
+    const seen = new Set();
+    const must = [];
+
+    // Must do: required services that are overdue, due now or never recorded, then whatever the next stop requires.
+    for (const r of view.rows) {
+      if (!r.required || !["Overdue", "Due now", "No record"].includes(r.status)) continue;
+      seen.add(r.id);
+      must.push({
+        decision: "Must do",
+        item: r.name,
+        why: r.status === "Overdue"
+          ? `${mileage(-r.remaining)} past due`
+          : r.status === "Due now"
+            ? `due at ${mileage(r.nextMileage)}`
+            : "never recorded in history (verify)",
+        cost: d.dealer.get(r.id) ?? 0,
+      });
+    }
+    if (stop) {
+      for (const item of stop.req) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        must.push({
+          decision: "Must do",
+          item: item.name,
+          why: `required at the ${mileage(stop.odometer)} stop`,
+          cost: d.dealer.get(item.id) ?? item.cost,
+        });
+      }
+    }
+
+    // Could do: open recommendations from the record first (they carry the quoted price), then
+    // as-needed items at the next stop that the record does not already cover.
+    const could = [];
+    const recIds = new Set();
+    for (const rec of d.history.openRecommendations || []) {
+      if (rec.serviceId !== null) recIds.add(rec.serviceId);
+      could.push({
+        decision: "Could do",
+        item: rec.description,
+        why: `recommended ${rec.recommendedOn}${rec.estimate === null ? "" : " (quoted)"}`,
+        cost: rec.estimate ?? (rec.serviceId !== null ? d.dealer.get(rec.serviceId) ?? null : null),
+      });
+    }
+    if (stop) {
+      for (const item of stop.opt) {
+        if (seen.has(item.id) || recIds.has(item.id)) continue;
+        // Skip as-needed work done within the last 10K miles (for example, pads replaced at this visit).
+        const row = view.rows.find((r) => r.id === item.id);
+        if (row && row.last && st.now - row.last.odometer < 10000) continue;
+        could.push({
+          decision: "Could do",
+          item: item.name,
+          why: `as-needed at the ${mileage(stop.odometer)} stop`,
+          cost: d.dealer.get(item.id) ?? item.cost,
+        });
+      }
+    }
+
+    const mustTotal = sum(must.map((m) => m.cost || 0));
+    const priced = could.filter((c) => c.cost !== null);
+    const couldTotal = sum(priced.map((c) => c.cost));
+    const unpriced = could.length - priced.length;
+    const basis = window.TacomaPrices.getBasis() === "observed" ? "invoice averages" : "dealer estimates";
+
+    renderKpis(els.nvKpis, [
+      ["Must do", money(mustTotal)],
+      ["Could do", money(couldTotal)],
+      ["Next stop", stop ? mileage(stop.odometer) : "—"],
+      ["Est. date", stop ? fmtDate(stop.date) : "—"],
+      ["Miles to stop", stop ? mileage(stop.odometer - st.now) : "—"],
+    ]);
+
+    els.nvHeading.textContent = stop ? `Next visit at ${mileage(stop.odometer)}` : "Next visit";
+    els.nvSub.textContent =
+      `You are at ${mileage(st.now)}. Must do: ${money(mustTotal)}. Could do: ${money(couldTotal)}` +
+      (unpriced ? ` (${unpriced} unpriced)` : "") + `. Costs use ${basis}.`;
+
+    const rows = [...must, ...could].map((item) => el("tr", {},
+      el("td", {}, el("span", {
+        class: `status status-${item.decision === "Must do" ? "overdue" : "as-needed"}`,
+        text: item.decision,
+      })),
+      el("td", { text: item.item }),
+      el("td", { class: "muted small", text: item.why }),
+      el("td", { text: item.cost === null ? "unpriced" : money(item.cost) }),
+    ));
+    els.nvBody.replaceChildren(...rows);
+
+    const chartItems = [...must, ...priced];
+    plot(els.nvChart, [{
+      type: "bar",
+      orientation: "h",
+      y: chartItems.map((c) => c.item),
+      x: chartItems.map((c) => round2(c.cost || 0)),
+      marker: { color: chartItems.map((c) => (c.decision === "Must do" ? "#b44" : "#c9a227")) },
+      hovertemplate: "%{y}<br>%{x:$,.0f}<extra></extra>",
+    }], {
+      height: Math.max(260, chartItems.length * 38 + 120),
+      margin: { t: 20, r: 30, b: 50, l: 300 },
+      xaxis: { title: "USD", tickprefix: "$" },
+      yaxis: { type: "category", autorange: "reversed" },
+      showlegend: false,
+    });
   }
 
   // ---------- Coming up: what is scheduled next ----------

@@ -388,14 +388,50 @@
           </section>
 
           <nav class="subtab-bar" aria-label="Maintenance history views">
-            <button class="subtab-button active" data-subtab="done">Done</button>
+            <button class="subtab-button active" data-subtab="next">Next visit</button>
+            <button class="subtab-button" data-subtab="done">Done</button>
             <button class="subtab-button" data-subtab="coming">Coming up</button>
             <button class="subtab-button" data-subtab="cost">Cost check</button>
             <button class="subtab-button" data-subtab="audit">Audit</button>
           </nav>
 
+          <!-- NEXT VISIT: what must be done, what could be done, and what it costs -->
+          <div class="subpanel active" data-subpanel="next">
+            <section class="kpi-grid" id="nvKpis"></section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <span class="layer-tag layer-knowledge">Knowledge · basis: price basis</span>
+                <h2 id="nvHeading">Next visit</h2>
+                <p id="nvSub"></p>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Decision</th>
+                      <th>Item</th>
+                      <th>Why</th>
+                      <th>Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody id="nvBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <span class="layer-tag layer-knowledge">Knowledge · basis: price basis</span>
+                <h2>Cost by item</h2>
+                <p>Must-do items first, then the could-do items. Unpriced items are not shown.</p>
+              </div>
+              <div id="nvChart" class="chart-surface"></div>
+            </section>
+          </div>
+
           <!-- DONE: what has been performed -->
-          <div class="subpanel active" data-subpanel="done">
+          <div class="subpanel" data-subpanel="done">
             <section class="kpi-grid" id="mhDoneKpis"></section>
 
             <section class="panel">
