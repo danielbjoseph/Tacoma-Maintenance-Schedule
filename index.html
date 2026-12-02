@@ -263,6 +263,24 @@
         </section>
 
         <section class="tab-panel" data-panel="costs">
+          <section class="panel">
+            <div class="panel-header">
+              <span class="layer-tag layer-data">Data · basis: invoice history</span>
+              <h2>Price basis for projections</h2>
+              <p>
+                Observed uses the average of every priced invoice line on record, so the projections move as visits are added.
+                Estimate uses the dealer schedule value. A cost you type in the table below always wins.
+              </p>
+            </div>
+            <div class="cost-actions">
+              <label for="priceBasis">Projections use</label>
+              <select id="priceBasis">
+                <option value="observed">Observed invoice average</option>
+                <option value="estimate">Dealer schedule estimate</option>
+              </select>
+              <span id="priceBasisSummary" class="muted small"></span>
+            </div>
+          </section>
           <section class="panel" id="costEvidence">
             <div class="panel-header">
               <span class="layer-tag layer-data">Data · basis: invoice</span>
@@ -621,6 +639,7 @@
 
     <script src="./dashboard-data.js"></script>
     <script src="./maintenance-history.js"></script>
+    <script src="./price-basis.js"></script>
     <script src="./app.js"></script>
     <script src="./maintenance.js"></script>
     <script src="./cost-inputs.js"></script>

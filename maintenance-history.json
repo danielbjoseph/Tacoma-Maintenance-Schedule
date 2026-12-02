@@ -1,11 +1,45 @@
 {
   "vehicle": "2022 Toyota Tacoma V6 SR5 Access Cab 6' bed",
-  "sourceNote": "Transcribed from scanned invoices in 'Scanned Maintenance Docs.zip' and JOSEPH_1_SVCINV_TSCS467040_032026_1_Images.PDF (duplicate of the 20MAY26 file). Amounts are invoice values attributed to schedule service IDs from itemList.json. Tax, shop supplies, discounts and non-schedule work stay in 'other'. Bundled services (e.g. rotation labor inside an oil service) have cost null.",
+  "sourceNote": "Transcribed from scanned invoices in 'Scanned Maintenance Docs.zip' and JOSEPH_1_SVCINV_TSCS467040_032026_1_Images.PDF (duplicate of the 20MAY26 file). Added from '[Untitled].pdf' (AutoFair repair orders and CARFAX), the dealer Vehicle Details printout '3TYSZ5AN8NT082901_Information_12012026 (2).pdf', and the 85K packet for 2026-12-01 (repair order 479024, invoice TSCS479024, multi-point inspection and vehicle condition report; combined in 'Maintenance Docs/85k Service Packet (combined).pdf'). Costs follow the invoice. Amounts are invoice values attributed to schedule service IDs from itemList.json. Tax, shop supplies, discounts and non-schedule work stay in 'other'. Bundled services (e.g. rotation labor inside an oil service) have cost null.",
   "costBasis": {
     "gross": "Invoice value of the work performed (what it would cost at the dealer).",
     "paid": "Amount the owner paid out of pocket. Toyota Care and warranty work is $0."
   },
   "visits": [
+    {
+      "id": "2022-06-30",
+      "date": "2022-06-30",
+      "odometer": 4,
+      "shop": "AutoFair Toyota of Tewksbury, MA",
+      "invoice": "28584",
+      "invoiceTotal": 0,
+      "paid": 0,
+      "paidNote": "Pre-delivery service, no charge on the dealer printout",
+      "services": [],
+      "other": [
+        { "description": "Pre-delivery service and nitrogen tire fill", "cost": 0 }
+      ],
+      "confidence": "medium",
+      "sources": ["[Untitled].pdf", "3TYSZ5AN8NT082901_Information_12012026 (2).pdf"],
+      "notes": "RO number reads 28504 on the scan and 28584 in the dealer printout text layer; the dealer text layer is used. Predates the 02SEP22 in-service date used on the dashboard. The dealer's first-use date is 07/13/2022."
+    },
+    {
+      "id": "2022-07-14",
+      "date": "2022-07-14",
+      "odometer": 11,
+      "shop": "AutoFair Toyota of Tewksbury, MA",
+      "invoice": "29575",
+      "invoiceTotal": 0,
+      "paid": 0,
+      "paidNote": "Inspection, no charge on the dealer printout",
+      "services": [],
+      "other": [
+        { "description": "State emissions/safety inspection and sticker", "cost": 0 }
+      ],
+      "confidence": "medium",
+      "sources": ["[Untitled].pdf", "3TYSZ5AN8NT082901_Information_12012026 (2).pdf"],
+      "notes": "Also listed on the CARFAX pages."
+    },
     {
       "id": "2022-09-02",
       "date": "2022-09-02",
@@ -239,6 +273,25 @@
       "notes": "Low-resolution scan; figures reconcile (labor 1780.80, parts 709.75, discounts 259.00, tax 43.23). A page shows an estimate of $108.69 that does not match the final total. Driveshaft work is not itemized here (see 05NOV25 for driveshaft lube)."
     },
     {
+      "id": "2025-06-06",
+      "date": "2025-06-06",
+      "odometer": 64065,
+      "shop": "AutoFair Toyota of Tewksbury, MA",
+      "invoice": "109788",
+      "invoiceTotal": null,
+      "paid": null,
+      "services": [
+        { "ids": [1], "action": "replaced", "cost": null, "note": "Oil and filter change at 64,065 mi. Cost not legible on the scan; the dealer printout shows $0." }
+      ],
+      "other": [
+        { "description": "Multi-point inspection", "cost": 0 },
+        { "description": "Radio assembly replaced under Toyota goodwill (claim 551606)", "cost": 0 }
+      ],
+      "confidence": "medium",
+      "sources": ["[Untitled].pdf", "3TYSZ5AN8NT082901_Information_12012026 (2).pdf"],
+      "notes": "Fills the oil gap between 58,883 and 69,748 mi. RO number reads 103288 on the scan and 109788 in the dealer printout text layer; the dealer text layer is used."
+    },
+    {
       "id": "2025-11-05",
       "date": "2025-11-05",
       "odometer": 69748,
@@ -336,51 +389,127 @@
       ],
       "confidence": "high",
       "sources": ["07AUG26.pdf"],
-      "notes": "80K package. Brake linings/pads and rotors visually inspected. Four items recommended but not done are in openRecommendations."
+      "notes": "80K package. Brake linings/pads and rotors visually inspected. Four items were recommended. Front pads/rotors, brake fluid and the coolant exchange were done on 2026-12-01 (invoice TSCS479024). Transmission fluid remains open."
+    },
+    {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "odometer": 85149,
+      "shop": "Jim Hudson Toyota, Sumter SC",
+      "invoice": "TSCS479024",
+      "invoiceTotal": 911.18,
+      "paid": 911.18,
+      "paidNote": "Visa approved 12/01/26 17:29 for $911.18. Includes $40.08 tax, $8.86 shop supplies and a $73.06 military VIP discount.",
+      "services": [
+        { "ids": [14], "action": "replaced", "cost": 541.45, "note": "Front pads and rotors: rotors 2 x 150.73, pad 79.99, labor 160.00. Intake inspection measured front brake linings at 10 mm before the work. RO showed 548.59." },
+        { "ids": [16], "action": "serviced", "cost": 176.14, "note": "Brake fluid exchange: labor 140.45 + BG flush kit 35.69. Last flush 2025-04-03 at 58,883 mi." },
+        { "ids": [11], "action": "serviced", "cost": 204.76, "note": "BG coolant exchange with 2 x Super Long Life Coolant (00272-SLLC2): labor 142.66 + parts 62.10. Last coolant flush 2025-04-03 at 58,883 mi, about 26,000 mi earlier." }
+      ],
+      "other": [
+        { "description": "Fuel system clean (85K package part)", "cost": 12.95 },
+        { "description": "Shop supplies", "cost": 8.86 },
+        { "description": "Military VIP discount", "cost": -73.06 },
+        { "description": "Tax", "cost": 40.08 }
+      ],
+      "packageItems": [
+        { "code": "MROT", "description": "Rotate tires", "scheduleItemId": 2, "action": "not performed" },
+        { "code": "MRESETLT", "description": "Reset maintenance-required light", "scheduleItemId": null, "action": "serviced" },
+        { "code": "MCDFM", "description": "Check driver floor mat", "scheduleItemId": null, "action": "inspected" },
+        { "code": "MVIBLDPD", "description": "Visually inspect brake linings/drums and pads/discs", "scheduleItemId": null, "action": "inspected" }
+      ],
+      "inspection": {
+        "measuredAt": "Intake, MPI printed 09:59 on 12/01/2026",
+        "brakeLiningsMm": { "LF": 10, "RF": 10, "LR": 3, "RR": 3 },
+        "tireTread32nds": { "LF": 3, "RF": 3, "LR": 3, "RR": 3 },
+        "yellow": ["Wiper/washer system (front and rear blades)", "Engine air filter"],
+        "steering": "Rack leaking fluid (declined, see openRecommendations)"
+      },
+      "confidence": "high",
+      "sources": ["85k Repair Order.pdf", "85k Invoice.pdf", "85k Multi-Point Inspection.pdf", "85k Vehicle Condition Report.pdf"],
+      "notes": "Costs are from invoice TSCS479024, which supersedes the repair order. Tire rotation was NOT performed: the invoice says the tread was too low to rotate on this visit, and that the 85K service was not performed during the visit. No oil change or driveshaft grease. Transmission fluid exchange was advised and not done. Declined or advised, follow-up 12/31/26: front wipers $56.75, engine air filter $43.46, mount and balance four tires $1,022.80, four-wheel alignment $155.95, rack and pinion $1,808.33. The front pads were replaced with 10 mm of lining measured at intake. The rear linings measured 3 mm, which is in the red band, but the form marks them green."
     }
   ],
   "openRecommendations": [
     {
-      "serviceId": 14,
-      "description": "Front brake pads and rotors",
-      "recommendedOn": "2026-08-07",
-      "odometer": 79994,
-      "estimate": 289.95,
-      "estimateNote": "Handwritten price, medium confidence. Struck-through value about $540.59.",
-      "source": "07AUG26.pdf"
-    },
-    {
-      "serviceId": 16,
-      "description": "Brake fluid",
-      "recommendedOn": "2026-08-07",
-      "odometer": 79994,
-      "estimate": null,
-      "estimateNote": "Brake fluid was last flushed 2025-04-03 at 58,883 mi. The reason for the recommendation is not stated on the invoice.",
-      "source": "07AUG26.pdf"
-    },
-    {
-      "serviceId": 11,
-      "description": "Cooling system",
-      "recommendedOn": "2026-08-07",
-      "odometer": 79994,
-      "estimate": null,
-      "estimateNote": "Coolant was last flushed 2025-04-03 at 58,883 mi. Reason not stated on the invoice.",
-      "source": "07AUG26.pdf"
-    },
-    {
       "serviceId": 12,
-      "description": "Transmission fluid",
-      "recommendedOn": "2026-08-07",
-      "odometer": 79994,
+      "description": "Transmission fluid exchange",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
       "estimate": null,
-      "estimateNote": "Transmission fluid was last flushed 2025-04-03 at 58,883 mi. Reason not stated on the invoice.",
-      "source": "07AUG26.pdf"
+      "estimateNote": "Advised on invoice TSCS479024, not done. Last flushed 2025-04-03 at 58,883 mi. The schedule has it at 60K and 100K.",
+      "source": "85k Invoice.pdf"
+    },
+    {
+      "serviceId": null,
+      "description": "Rack and pinion (leaking fluid)",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
+      "estimate": 1808.33,
+      "estimateNote": "Declined on invoice TSCS479024. Follow-up 12/31/26. Steering safety item; estimate page shows $1,807.25.",
+      "source": "85k Invoice.pdf"
+    },
+    {
+      "serviceId": null,
+      "description": "Mount and balance four tires (tread 3/32 in. on all four)",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
+      "estimate": 1022.80,
+      "estimateNote": "Declined on invoice TSCS479024. Follow-up 12/31/26. Rotation was skipped because the tread was too low.",
+      "source": "85k Invoice.pdf"
+    },
+    {
+      "serviceId": 4,
+      "description": "Engine intake air filter",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
+      "estimate": 43.46,
+      "estimateNote": "Declined on invoice TSCS479024. Follow-up 12/31/26. Inspection marked yellow.",
+      "source": "85k Invoice.pdf"
+    },
+    {
+      "serviceId": null,
+      "description": "Front wiper blades (both)",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
+      "estimate": 56.75,
+      "estimateNote": "Declined on invoice TSCS479024. Follow-up 12/31/26. Inspection marked yellow.",
+      "source": "85k Invoice.pdf"
+    },
+    {
+      "serviceId": null,
+      "description": "Four-wheel alignment",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
+      "estimate": 155.95,
+      "estimateNote": "Declined on invoice TSCS479024. Follow-up 12/31/26. Road test before and after was done as a check.",
+      "source": "85k Invoice.pdf"
+    },
+    {
+      "serviceId": 13,
+      "description": "Rear brake linings (measured 3 mm)",
+      "recommendedOn": "2026-12-01",
+      "odometer": 85149,
+      "estimate": null,
+      "estimateNote": "Not addressed on invoice TSCS479024. The intake inspection measured 3 mm at both rear wheels, which is in the red band, but the form marks them green. Verify.",
+      "source": "85k Multi-Point Inspection.pdf"
     }
   ],
   "dataGaps": [
-    "No oil service recorded between 58,883 mi (2025-04-03) and 69,748 mi (2025-11-05). The schedule calls for oil every 5K, so a record may be missing or the work was done elsewhere.",
+    "Oil gap 58,883 to 69,748 mi is closed by RO 109788 on 2025-06-06 at 64,065 mi.",
     "No oil change at 25,205 mi (the 25K complimentary visit). The 25K service was rotation and inspection only.",
     "Owner name differs across records: Walker and AutoFair list 'Biji Joseph (Woburn, MA)' and Voss lists 'Daniel Joseph (Dayton, OH)'. All records share the same VIN. Confirm which records belong to this truck and owner before relying on totals.",
-    "Delivery date conflict: 20JUN23 invoice shows 13JUL22; other invoices use 02SEP22. Dashboard uses 02SEP22."
+    "Delivery date conflict: the 20JUN23 invoice shows 13JUL22, the dealer printout shows first use 07/13/2022 and the 85K RO prints 07/13/22; the other invoices and the dashboard use 02SEP22. Two AutoFair ROs (2022-06-30 and 2022-07-14) predate 02SEP22.",
+    "85K invoice TSCS479024 (2026-12-01, 85,149 mi) has no oil change. Oil is due every 5K and the last change was 79,994 mi, 5,155 mi earlier. Confirm with the shop whether the oil was skipped or done elsewhere.",
+    "Driveshaft grease (schedule 5) is due at 75K, 80K and 85K. Its last service was 11/05/25 at 69,748 mi, and it is missing from the 80K package and the 85K RO.",
+    "Collision repair on 2024-09-30 at 44,775 mi (insurer claim, dealer RO 8013719) is not maintenance and is excluded. Four tires were replaced on 2024-10-17 (dealer RO 8013848); these are likely part of the claim. The 11/27/2024 tire mount is prepaid on body-shop RO DT001-05537-DU.",
+    "Dealer printout amounts differ from the record: 2024-02-15 total 353.98 (record 399.21; oil 99.50 vs 68.60), 2024-05-14 total 252.82 incl. recall 108.44 (record 159.08), 2024-07-19 total 140.16 (record 154.88), 2024-10-03 19.99 (record 23.05), 2025-02-24 99.94 (record 111.25). Record values are kept. Verify against the paper invoices.",
+    "Dealer printout shows $0 on most RO lines from 2024-11-27 onward and for 2022-09-02, 2023-03-24 and 2023-06-20, so those amounts cannot be verified from the printout. Several package items in the 2025-11-05, 2026-03-20 and 2026-08-07 records are not on the printed RO lines.",
+    "Paid amounts: the dealer printout shows warranty-paid $107.19 on 2023-09-13 and $33.75 on 2023-11-21. The record shows paid 112.94 and 33.75. Left unchanged; confirm what was paid out of pocket.",
+    "RO number conflicts between the scans and the dealer text layer: 2022-06-30 (28504 vs 28584) and 2025-06-06 (103288 vs 109788). The dealer text layer is used. Also 2025-04-03 reads 104278 on one scan and 104778 in the record; 104778 is kept.",
+    "Mileage: the dealer printout shows 79,995 mi on 2026-08-07 (record 79,994) and 49,866 mi on 2024-11-27 (record 49,865). The printout and CARFAX are both dated 12/01/2026 and show 79,995 mi, while the 85K RO reads 85,149 mi on the same day. The warranty chart shows last known mileage 85,149.",
+    "Dealer 34073 (2024 collision, tires, 2025-01-29 radio diagnosis) is not named on the printout. The record attributes RO 6124335 to Walker, which is not confirmed.",
+    "Powertrain warranty on the dealer printout is 96 months or 80,000 mi, so it is exhausted by mileage. Warranty chart flags are garbled; verify before relying on it for a repair decision.",
+    "85K repair order vs invoice: the RO showed a $59.30 package, pads $548.59 and brake fluid $178.36, with coolant and rotation listed as recommended or done. Invoice TSCS479024 shows package $0.00, pads $541.45, brake fluid $176.14, a coolant exchange of $204.76 (done) and rotation not performed. The invoice is used.",
+    "The condition report's estimate page quotes pads/rotors $517.82, brake fluid $178.36, BG coolant $245.34 and a total of $1,004.27. The invoice total is $911.18. The dealer printout printed 12/01/2026 does not include RO 479024; its service history ends 08/07/2026."
   ]
 }

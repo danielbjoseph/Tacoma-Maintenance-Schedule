@@ -1,6 +1,6 @@
 {
   "description": "Append-only log of every service performed, by visit and odometer. Generated from maintenance-history.json by generate-service-log.mjs. Do not edit by hand.",
-  "recordCount": 43,
+  "recordCount": 47,
   "records": [
     {"key":"2022-09-02#0-2","date":"2022-09-02","odometer":3795,"stop":5000,"shop":"Toyota of Colorado Springs","serviceId":2,"service":"Tire rotation and inspect for damage","action":"serviced","invoiceCost":38.02,"dealerEstimate":30,"note":"Tire rotation, multi-point inspection"},
     {"key":"2023-03-24#0-1","date":"2023-03-24","odometer":9217,"stop":10000,"shop":"Toyota of Colorado Springs","serviceId":1,"service":"Engine oil and filter","action":"replaced","invoiceCost":116.13,"dealerEstimate":85,"note":"7 qt Toyota 0W-20 + oil filter + labor; labor includes rotation"},
@@ -44,6 +44,10 @@
     {"key":"2026-03-20#2-3","date":"2026-03-20","odometer":74822,"stop":75000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":3,"service":"Cabin air filter","action":"inspected","invoiceCost":null,"dealerEstimate":60,"note":"Cabin air filter inspected"},
     {"key":"2026-08-07#0-1","date":"2026-08-07","odometer":79994,"stop":80000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":1,"service":"Engine oil and filter","action":"replaced","invoiceCost":163.57,"dealerEstimate":85,"note":"80K package: oil and filter change (package labor $112.33 + oil + filter + drain washer)"},
     {"key":"2026-08-07#1-3","date":"2026-08-07","odometer":79994,"stop":80000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":3,"service":"Cabin air filter","action":"replaced","invoiceCost":27.99,"dealerEstimate":60,"note":"Cabin air filter replaced (labor in package)"},
-    {"key":"2026-08-07#2-2","date":"2026-08-07","odometer":79994,"stop":80000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":2,"service":"Tire rotation and inspect for damage","action":"serviced","invoiceCost":null,"dealerEstimate":30,"note":"Tire rotation, included in package"}
+    {"key":"2026-08-07#2-2","date":"2026-08-07","odometer":79994,"stop":80000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":2,"service":"Tire rotation and inspect for damage","action":"serviced","invoiceCost":null,"dealerEstimate":30,"note":"Tire rotation, included in package"},
+    {"key":"2025-06-06#0-1","date":"2025-06-06","odometer":64065,"stop":65000,"shop":"AutoFair Toyota of Tewksbury, MA","serviceId":1,"service":"Engine oil and filter","action":"replaced","invoiceCost":null,"dealerEstimate":85,"note":"Oil and filter change at 64,065 mi. Cost not legible on the scan; the dealer printout shows $0."},
+    {"key":"2026-12-01#0-14","date":"2026-12-01","odometer":85149,"stop":85000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":14,"service":"Front brake pads","action":"replaced","invoiceCost":541.45,"dealerEstimate":285,"note":"Front pads and rotors: rotors 2 x 150.73, pad 79.99, labor 160.00. Intake inspection measured front brake linings at 10 mm before the work. RO showed 548.59."},
+    {"key":"2026-12-01#1-16","date":"2026-12-01","odometer":85149,"stop":85000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":16,"service":"Brake fluid","action":"serviced","invoiceCost":176.14,"dealerEstimate":180,"note":"Brake fluid exchange: labor 140.45 + BG flush kit 35.69. Last flush 2025-04-03 at 58,883 mi."},
+    {"key":"2026-12-01#2-11","date":"2026-12-01","odometer":85149,"stop":85000,"shop":"Jim Hudson Toyota, Sumter SC","serviceId":11,"service":"Engine coolant (Toyota SLLC)","action":"serviced","invoiceCost":204.76,"dealerEstimate":195,"note":"BG coolant exchange with 2 x Super Long Life Coolant (00272-SLLC2): labor 142.66 + parts 62.10. Last coolant flush 2025-04-03 at 58,883 mi, about 26,000 mi earlier."}
   ]
 }

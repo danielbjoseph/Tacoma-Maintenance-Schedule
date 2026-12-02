@@ -14,6 +14,8 @@
     body: document.querySelector("#costEvidenceBody"),
     useAll: document.querySelector("#useAllAverages"),
     summary: document.querySelector("#costEvidenceSummary"),
+    basis: document.querySelector("#priceBasis"),
+    basisSummary: document.querySelector("#priceBasisSummary"),
   };
 
   const stats = buildStats();
@@ -39,6 +41,11 @@
   });
 
   window.addEventListener(COSTS_CHANGED, render);
+
+  if (els.basis) {
+    els.basis.value = window.TacomaPrices.getBasis();
+    els.basis.addEventListener("change", () => window.TacomaPrices.setBasis(els.basis.value));
+  }
 
   // ---------- data ----------
 
@@ -75,8 +82,7 @@
   }
 
   function current(stat) {
-    const overrides = loadOverrides();
-    return Number.isFinite(overrides[stat.id]) ? overrides[stat.id] : stat.estimate;
+    return window.TacomaPrices.costFor(stat.id, stat.estimate);
   }
 
   // ---------- rendering ----------
@@ -89,6 +95,14 @@
     els.summary.textContent =
       `${withHistory.length} of ${stats.length} services have a priced invoice line on record. ` +
       `${overrideCount} cost input${overrideCount === 1 ? " is" : "s are"} currently overridden in this browser.`;
+
+    if (els.basisSummary) {
+      const sources = stats.map((s) => window.TacomaPrices.sourceFor(s.id));
+      const count = (kind) => sources.filter((x) => x === kind).length;
+      els.basisSummary.textContent =
+        `${count("observed")} services use invoice averages, ${count("estimate")} use the dealer estimate, ` +
+        `${count("manual")} have a typed value.`;
+    }
 
     renderCompare(stats);
     renderSpread(withHistory);

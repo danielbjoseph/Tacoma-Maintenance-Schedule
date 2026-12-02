@@ -504,8 +504,16 @@
         el("span", { text: `Paid ${money(visit.paid)}` }),
         el("span", { text: `Invoice ${money(visit.invoiceTotal)}` }),
       ),
+      visit.inspection ? el("p", { class: "visit-note", text: inspectionLine(visit.inspection) }) : null,
       visit.notes ? el("p", { class: "visit-note", text: visit.notes }) : null,
     );
+  }
+
+  function inspectionLine(ins) {
+    const b = ins.brakeLiningsMm || {};
+    const t = ins.tireTread32nds || {};
+    const yellow = (ins.yellow || []).length ? ` · yellow: ${ins.yellow.join("; ")}` : "";
+    return `Intake inspection: front linings ${b.LF}/${b.RF} mm, rear ${b.LR}/${b.RR} mm · tread ${t.LF}/${t.RF}/${t.LR}/${t.RR} in./32${yellow}`;
   }
 
   // ---------- Coming up: what is scheduled next ----------
@@ -959,10 +967,7 @@
 
   // Cost Inputs overrides win over the JSON schedule estimate.
   function effectiveDealer(schedule) {
-    const overrides = loadOverrides();
-    return new Map(
-      schedule.services.map((s) => [s.id, Number.isFinite(overrides[s.id]) ? overrides[s.id] : s.cost]),
-    );
+    return new Map(schedule.services.map((s) => [s.id, window.TacomaPrices.costFor(s.id, s.cost)]));
   }
 
   function loadOverrides() {
@@ -985,6 +990,7 @@
   }
 
   function money(value) {
+    if (!Number.isFinite(value)) return "—";
     return value.toLocaleString("en-US", { style: "currency", currency: "USD" });
   }
 

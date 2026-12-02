@@ -920,7 +920,7 @@
   }
 
   function getServiceCost(serviceId, fallbackCost) {
-    return Number.isFinite(state.costOverrides[serviceId]) ? state.costOverrides[serviceId] : fallbackCost;
+    return window.TacomaPrices.costFor(serviceId, fallbackCost);
   }
 
   function loadOverrides() {
